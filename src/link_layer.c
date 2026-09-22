@@ -12,6 +12,14 @@
 #define _POSIX_SOURCE 1 // POSIX compliant source
 #define BUF_SIZE 256
 
+enum state_machine
+{
+    initial_flag_state,
+    address_state,
+    control_state,
+    xor_state,
+    final_flag_state
+} ;
 ////////////////////////////////////////////////
 // LLOPEN
 ////////////////////////////////////////////////
@@ -82,10 +90,11 @@ int llOpenRx(LinkLayer llParameters)
     // It must be changed in order to respect the specifications of the protocol indicated in the Lab guide.
 
     // TODO: Save the received bytes in a buffer array and print it at the end of the program.
-    volatile int STOP = FALSE;
+    enum state_machine current_state = initial_flag_state;
+    // volatile int STOP = FALSE;
     int nBytesBuf = 0;
 
-    while (STOP == FALSE)
+    while (current_state != final_flag_state)
     {
         // Read one byte from serial port.
         // NOTE: You must check how many bytes were actually read by reading the return value.
@@ -96,10 +105,30 @@ int llOpenRx(LinkLayer llParameters)
 
         printf("Byte received: %c\n", byte);
 
-        if (byte == 'z')
+        switch (current_state)
         {
-            printf("Received 'z' char. Stop reading from serial port.\n");
-            STOP = TRUE;
+        case initial_flag_state:
+            
+            break;
+        
+        case address_state:
+
+            break;
+
+        case control_state:
+
+            break;
+
+        case xor_state:
+
+            break;
+        
+        case final_flag_state:
+
+            break;
+        default:
+            printf("Impossible state reached.\n");
+            break;
         }
     }
 
