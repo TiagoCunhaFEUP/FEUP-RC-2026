@@ -10,7 +10,15 @@
 
 // MISC
 #define _POSIX_SOURCE 1 // POSIX compliant source
-#define BUF_SIZE 256
+#define CONNECTION_FRAME_SIZE 5
+
+// Connection establishment array
+#define FLAG 0x7E
+#define A_TX 0x03
+#define A_RX 0x01
+#define SET 0x03
+#define UA 0x07
+#define BCC1(a, c) ((a) ^ (c))
 
 enum state_machine
 {
@@ -39,19 +47,15 @@ int llOpenTx(LinkLayer llParameters)
     printf("Serial port %s opened\n", llParameters.serialPort);
 
     // Create string to send
-    unsigned char buf[BUF_SIZE] = {0};
+    unsigned char connection_frame[CONNECTION_FRAME_SIZE];
 
-    for (int i = 0; i < BUF_SIZE; i++)
-    {
-        buf[i] = 'a' + i % 26;
-    }
+    connection_frame[0] = FLAG;
+    connection_frame[1] = A_TX;
+    connection_frame[2] = SET;
+    connection_frame[3] = BCC1(A_TX, SET);
+    connection_frame[4] = FLAG;
 
-    // In non-canonical mode, '\n' does not end the writing.
-    // Test this condition by placing a '\n' in the middle of the buffer.
-    // The whole buffer must be sent even with the '\n'.
-    buf[5] = '\n';
-
-    int bytes = writeBytesSerialPort(buf, BUF_SIZE);
+    int bytes = writeBytesSerialPort(connection_frame, CONNECTION_FRAME_SIZE);
     printf("%d bytes written to serial port\n", bytes);
 
     // Wait until all bytes have been written to the serial port
