@@ -10,9 +10,10 @@
 
 // MISC
 #define _POSIX_SOURCE 1 // POSIX compliant source
-#define CONNECTION_FRAME_SIZE 5
+#define SET_FRAME_SIZE 5
+#define UA_FRAME_SIZE 5
 
-// Connection establishment array
+// Connection establishment arrays
 #define FLAG 0x7E
 #define A_TX 0x03
 #define A_RX 0x01
@@ -22,22 +23,18 @@
 
 enum state_machine
 {
-    initial_flag_state,
-    address_state,
-    control_state,
-    xor_state,
-    final_flag_state
-} ;
+    OTHER_RCVD,
+    FLAG_RCVD,
+    A_RCVD,
+    C_RCVD,
+    BCC_RCVD
+};
+
 ////////////////////////////////////////////////
 // LLOPEN
 ////////////////////////////////////////////////
 int llOpenTx(LinkLayer llParameters)
 {
-    // ----------------------------------------------------
-    // This example code shows how to open the serial port and send a string.
-    // TODO: Adapt and extend this code according to the specifications of the project.
-    // ----------------------------------------------------
-
     if (openSerialPort(llParameters.serialPort, llParameters.baudRate) < 0)
     {
         perror("openSerialPort");
@@ -46,20 +43,99 @@ int llOpenTx(LinkLayer llParameters)
 
     printf("Serial port %s opened\n", llParameters.serialPort);
 
-    // Create string to send
-    unsigned char connection_frame[CONNECTION_FRAME_SIZE];
+    // Send SET frame
+    unsigned char set_frame[SET_FRAME_SIZE];
 
-    connection_frame[0] = FLAG;
-    connection_frame[1] = A_TX;
-    connection_frame[2] = SET;
-    connection_frame[3] = BCC1(A_TX, SET);
-    connection_frame[4] = FLAG;
+    set_frame[0] = FLAG;
+    set_frame[1] = A_TX;
+    set_frame[2] = SET;
+    set_frame[3] = BCC1(A_TX, SET);
+    set_frame[4] = FLAG;
 
-    int bytes = writeBytesSerialPort(connection_frame, CONNECTION_FRAME_SIZE);
+    int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
+
+    if (bytes < 0)
+    {
+        perror("writeBytesSerialPort");
+        closeSerialPort();
+        return -1;
+    }
+
+    if (bytes != SET_FRAME_SIZE)
+    {
+        printf("SET frame was not completely sent.\n");
+        closeSerialPort();
+        return -1;
+    }
+
     printf("%d bytes written to serial port\n", bytes);
 
-    // Wait until all bytes have been written to the serial port
-    sleep(1);
+    // Receive UA frame
+    enum state_machine state = OTHER_RCVD;
+    int frame_received = FALSE;
+
+    while (!frame_received)
+    {
+        // Read one byte from serial port.
+        // Check how many bytes were actually read by reading the return value.
+        unsigned char byte;
+        int bytes = readByteSerialPort(&byte);
+
+        if (bytes < 0)
+        {
+            perror("readByteSerialPort");
+            if (closeSerialPort() < 0)
+                perror("closeSerialPort");
+            return -1;
+        }
+
+        if (bytes == 0)
+            continue;
+
+        printf("Byte received: 0x%02X\n", byte);
+
+        switch (state)
+        {
+        case OTHER_RCVD:
+            if (byte == FLAG)
+                state = FLAG_RCVD;
+            break;
+
+        case FLAG_RCVD:
+            if (byte == A_RX)
+                state = A_RCVD;
+            else if (byte != FLAG)
+                state = OTHER_RCVD;
+            break;
+
+        case A_RCVD:
+            if (byte == UA)
+                state = C_RCVD;
+            else if (byte == FLAG)
+                state = FLAG_RCVD;
+            else
+                state = OTHER_RCVD;
+            break;
+
+        case C_RCVD:
+            if (byte == BCC1(A_RX, UA))
+                state = BCC_RCVD;
+            else if (byte == FLAG)
+                state = FLAG_RCVD;
+            else
+                state = OTHER_RCVD;
+            break;
+
+        case BCC_RCVD:
+            if (byte == FLAG)
+                frame_received = TRUE;
+            else
+                state = OTHER_RCVD;
+            break;
+        }
+    }
+
+    printf("UA frame correctly received.\n");
 
     // Close serial port
     if (closeSerialPort() < 0)
@@ -75,11 +151,6 @@ int llOpenTx(LinkLayer llParameters)
 
 int llOpenRx(LinkLayer llParameters)
 {
-    // ----------------------------------------------------
-    // This example code shows how to open the serial port and receive a string.
-    // TODO: Adapt and extend this code according to the specifications of the project.
-    // ----------------------------------------------------
-
     if (openSerialPort(llParameters.serialPort, llParameters.baudRate) < 0)
     {
         perror("openSerialPort");
@@ -88,55 +159,99 @@ int llOpenRx(LinkLayer llParameters)
 
     printf("Serial port %s opened\n", llParameters.serialPort);
 
-    // Read from serial port until the 'z' char is received.
+    // Receive SET frame
+    enum state_machine state = OTHER_RCVD;
+    int frame_received = FALSE;
 
-    // NOTE: This while() cycle is a simple example showing how to read from the serial port.
-    // It must be changed in order to respect the specifications of the protocol indicated in the Lab guide.
-
-    // TODO: Save the received bytes in a buffer array and print it at the end of the program.
-    enum state_machine current_state = initial_flag_state;
-    // volatile int STOP = FALSE;
-    int nBytesBuf = 0;
-
-    while (current_state != final_flag_state)
+    while (!frame_received)
     {
         // Read one byte from serial port.
-        // NOTE: You must check how many bytes were actually read by reading the return value.
-        // In this example, we assume that the byte is always read, which may not be true.
+        // Check how many bytes were actually read by reading the return value.
         unsigned char byte;
         int bytes = readByteSerialPort(&byte);
-        nBytesBuf += bytes;
 
-        printf("Byte received: %c\n", byte);
-
-        switch (current_state)
+        if (bytes < 0)
         {
-        case initial_flag_state:
-            
+            perror("readByteSerialPort");
+            if (closeSerialPort() < 0)
+                perror("closeSerialPort");
+            return -1;
+        }
+
+        if (bytes == 0)
+            continue;
+
+        printf("Byte received: 0x%02X\n", byte);
+
+        switch (state)
+        {
+        case OTHER_RCVD:
+            if (byte == FLAG)
+                state = FLAG_RCVD;
             break;
-        
-        case address_state:
 
+        case FLAG_RCVD:
+            if (byte == A_TX)
+                state = A_RCVD;
+            else if (byte != FLAG)
+                state = OTHER_RCVD;
             break;
 
-        case control_state:
-
+        case A_RCVD:
+            if (byte == SET)
+                state = C_RCVD;
+            else if (byte == FLAG)
+                state = FLAG_RCVD;
+            else
+                state = OTHER_RCVD;
             break;
 
-        case xor_state:
-
+        case C_RCVD:
+            if (byte == BCC1(A_TX, SET))
+                state = BCC_RCVD;
+            else if (byte == FLAG)
+                state = FLAG_RCVD;
+            else
+                state = OTHER_RCVD;
             break;
-        
-        case final_flag_state:
 
-            break;
-        default:
-            printf("Impossible state reached.\n");
+        case BCC_RCVD:
+            if (byte == FLAG)
+                frame_received = TRUE;
+            else
+                state = OTHER_RCVD;
             break;
         }
     }
 
-    printf("Total bytes received: %d\n", nBytesBuf);
+    printf("SET frame correctly received.\n");
+
+    // Send UA frame
+    unsigned char ua_frame[UA_FRAME_SIZE];
+
+    ua_frame[0] = FLAG;
+    ua_frame[1] = A_RX;
+    ua_frame[2] = UA;
+    ua_frame[3] = BCC1(A_RX, UA);
+    ua_frame[4] = FLAG;
+
+    int bytes = writeBytesSerialPort(ua_frame, UA_FRAME_SIZE);
+
+    if (bytes < 0)
+    {
+        perror("writeBytesSerialPort");
+        closeSerialPort();
+        return -1;
+    }
+
+    if (bytes != UA_FRAME_SIZE)
+    {
+        printf("UA frame was not completely sent.\n");
+        closeSerialPort();
+        return -1;
+    }
+
+    printf("%d bytes written to serial port\n", bytes);
 
     // Close serial port
     if (closeSerialPort() < 0)
