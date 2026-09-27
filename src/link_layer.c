@@ -112,7 +112,7 @@ int llOpenRx(LinkLayer llParameters)
         switch (current_state)
         {
         case initial_flag_state:
-            
+        
             break;
         
         case address_state:
