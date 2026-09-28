@@ -108,7 +108,7 @@ int llOpenRx(LinkLayer llParameters)
         int bytes = readByteSerialPort(&byte);
         nBytesBuf += bytes;
 
-        printf("Byte received: %c\n", byte);
+        printf("Byte received: 0x%02X\n", byte);
 
         switch (current_state)
         {
@@ -143,6 +143,7 @@ int llOpenRx(LinkLayer llParameters)
             if (byte == FLAG) 
             {
                 current_state = end_loop;
+                printf("Ended state machine. Last state reached.\n");
             }
             break;
         default:
