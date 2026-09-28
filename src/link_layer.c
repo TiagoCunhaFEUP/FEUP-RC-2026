@@ -26,7 +26,8 @@ enum state_machine
     address_state,
     control_state,
     xor_state,
-    final_flag_state
+    final_flag_state,
+    end_loop
 } ;
 ////////////////////////////////////////////////
 // LLOPEN
@@ -98,7 +99,7 @@ int llOpenRx(LinkLayer llParameters)
     // volatile int STOP = FALSE;
     int nBytesBuf = 0;
 
-    while (current_state != final_flag_state)
+    while (current_state != end_loop)
     {
         // Read one byte from serial port.
         // NOTE: You must check how many bytes were actually read by reading the return value.
@@ -112,23 +113,37 @@ int llOpenRx(LinkLayer llParameters)
         switch (current_state)
         {
         case initial_flag_state:
-        
+            if (byte == FLAG) {
+                current_state = address_state;
+            }
             break;
         
         case address_state:
-
+            if (byte == A_TX)
+            {
+                current_state = control_state;
+            }
             break;
 
         case control_state:
-
+            if (byte == SET)
+            {
+                current_state = xor_state;
+            }
             break;
 
         case xor_state:
-
+            if (byte == BCC1(A_TX, SET))
+            {
+                current_state = final_flag_state;
+            }
             break;
         
         case final_flag_state:
-
+            if (byte == FLAG) 
+            {
+                current_state = end_loop;
+            }
             break;
         default:
             printf("Impossible state reached.\n");
