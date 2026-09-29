@@ -26,8 +26,7 @@ enum state_machine
     address_state,
     control_state,
     xor_state,
-    final_flag_state,
-    end_loop
+    final_flag_state
 } ;
 ////////////////////////////////////////////////
 // LLOPEN
@@ -96,10 +95,10 @@ int llOpenRx(LinkLayer llParameters)
 
     // TODO: Save the received bytes in a buffer array and print it at the end of the program.
     enum state_machine current_state = initial_flag_state;
-    // volatile int STOP = FALSE;
+    volatile int STOP = FALSE;
     int nBytesBuf = 0;
 
-    while (current_state != end_loop)
+    while (STOP == FALSE)
     {
         // Read one byte from serial port.
         // NOTE: You must check how many bytes were actually read by reading the return value.
@@ -142,7 +141,7 @@ int llOpenRx(LinkLayer llParameters)
         case final_flag_state:
             if (byte == FLAG) 
             {
-                current_state = end_loop;
+                STOP = TRUE;
                 printf("Ended state machine. Last state reached.\n");
             }
             break;
