@@ -1,22 +1,11 @@
-// Alarm example using sigaction.
-// This example shows how to configure an alarm using the sigaction function.
-//
-// Modified by: Eduardo Nuno Almeida [enalmeida@fe.up.pt]
-//              Rui Prior [rcprior@fc.up.pt]
+#include "alarm_sigaction.h"
 
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
 
-#define FALSE 0
-#define TRUE 1
 
 int alarmEnabled = FALSE;
 int alarmCount = 0;
 
-// Alarm function handler.
-// This function will run whenever the signal SIGALRM is received.
+
 void alarmHandler(int signal)
 {
     alarmEnabled = FALSE;
@@ -24,7 +13,7 @@ void alarmHandler(int signal)
 
     printf("Alarm #%d received\n", alarmCount);
 }
-
+/*
 int main()
 {
     // Set alarm function handler.
@@ -53,3 +42,4 @@ int main()
 
     return 0;
 }
+*/

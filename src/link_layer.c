@@ -4,6 +4,7 @@
 
 #include "link_layer.h"
 #include "serial_port.h"
+#include "alarm_sigaction.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -69,12 +70,22 @@ int llOpenTx(LinkLayer llParameters)
     }
 
     printf("%d bytes written to serial port\n", bytes);
+    
+    
+    
+    // 
+    alarm(3);
+    int alarmEnabled = FALSE;
+    int alarmCount = 0;
+    //
+
+
 
     // Receive UA frame
     enum state_machine state = OTHER_RCVD;
     int frame_received = FALSE;
 
-    while (!frame_received)
+    while (!frame_received && alarmEnabled )
     {
         // Read one byte from serial port.
         // Check how many bytes were actually read by reading the return value.
@@ -163,7 +174,7 @@ int llOpenRx(LinkLayer llParameters)
     enum state_machine state = OTHER_RCVD;
     int frame_received = FALSE;
 
-    while (!frame_received)
+    while (!frame_received )
     {
         // Read one byte from serial port.
         // Check how many bytes were actually read by reading the return value.
