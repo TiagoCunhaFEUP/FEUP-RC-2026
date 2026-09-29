@@ -56,10 +56,11 @@ int llOpenTx(LinkLayer llParameters)
     set_frame[3] = BCC1(A_TX, SET);
     set_frame[4] = FLAG;
 
-    volatile int STOP = TRUE;
+    
     int alarmEnabled = 1;
+    int frame_received = FALSE;
 
-    while (STOP == FALSE && alarmCount < 4) {
+    while (!frame_received && alarmCount < 4) {
         
         int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
 
@@ -77,106 +78,98 @@ int llOpenTx(LinkLayer llParameters)
             return -1;
         }
 
-    printf("%d bytes written to serial port\n", bytes);
+        printf("%d bytes written to serial port\n", bytes);
 
-    alarm(3);
-    alarmEnabled = TRUE;
+        alarm(3);
+        alarmEnabled = TRUE;
 
-    
-    // Receive UA frame
-    enum state_machine state = OTHER_RCVD;
-    int frame_received = FALSE;
-    
+        
+        // Receive UA frame
+        enum state_machine state = OTHER_RCVD;
+        
+        
 
-    while (!frame_received && alarmEnabled)
-    {
-        // Read one byte from serial port.
-        // Check how many bytes were actually read by reading the return value.
-        unsigned char byte;
-        int bytes = readByteSerialPort(&byte);
-
-        if (bytes < 0)
+        while (!frame_received && alarmEnabled)
         {
-            perror("readByteSerialPort");
-            if (closeSerialPort() < 0)
-                perror("closeSerialPort");
-            return -1;
-        }
+            // Read one byte from serial port.
+            // Check how many bytes were actually read by reading the return value.
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
 
-        if (bytes == 0)
-            continue;
-
-        printf("Byte received: 0x%02X\n", byte);
-
-        switch (state)
-        {
-        case OTHER_RCVD:
-            if (byte == FLAG)
-                state = FLAG_RCVD;
-            break;
-
-        case FLAG_RCVD:
-            if (byte == A_RX)
-                state = A_RCVD;
-            else if (byte != FLAG)
-                state = OTHER_RCVD;
-            break;
-
-        case A_RCVD:
-            if (byte == UA)
-                state = C_RCVD;
-            else if (byte == FLAG)
-                state = FLAG_RCVD;
-            else
-                state = OTHER_RCVD;
-            break;
-
-        case C_RCVD:
-            if (byte == BCC1(A_RX, UA))
-                state = BCC_RCVD;
-            else if (byte == FLAG)
-                state = FLAG_RCVD;
-            else
-                state = OTHER_RCVD;
-            break;
-
-        case BCC_RCVD:
-            if (byte == FLAG)
+            /*if (bytes < 0)
             {
-                frame_received = TRUE;
-                
+                perror("readByteSerialPort");
+                if (closeSerialPort() < 0)
+                    perror("closeSerialPort");
+                return -1;
             }
+
+            if (bytes == 0)
+                continue;*/
+            if (bytes > 0)
+            {
+                printf("Byte received: 0x%02X\n", byte);
+            }
+            
+
+            switch (state)
+            {
+            case OTHER_RCVD:
+                if (byte == FLAG)
+                    state = FLAG_RCVD;
+                break;
+
+            case FLAG_RCVD:
+                if (byte == A_RX)
+                    state = A_RCVD;
+                else if (byte != FLAG)
+                    state = OTHER_RCVD;
+                break;
+
+            case A_RCVD:
+                if (byte == UA)
+                    state = C_RCVD;
+                else if (byte == FLAG)
+                    state = FLAG_RCVD;
+                else
+                    state = OTHER_RCVD;
+                break;
+
+            case C_RCVD:
+                if (byte == BCC1(A_RX, UA))
+                    state = BCC_RCVD;
+                else if (byte == FLAG)
+                    state = FLAG_RCVD;
+                else
+                    state = OTHER_RCVD;
+                break;
+
+            case BCC_RCVD:
+                if (byte == FLAG)
+                {
+                    frame_received = TRUE;
+                    
+                }
+                else
+                    state = OTHER_RCVD;
+                break;
+            }
+            if (frame_received)
+            {
+                printf("UA frame correctly received.\n");
+                alarmEnabled = FALSE;
+                alarm(0);
+            } 
             else
-                state = OTHER_RCVD;
-            break;
+            {
+                printf("Maximum time has been reached\n");
+                alarmCount++;
+            }
         }
     }
-    if (frame_received)
-    {
-        printf("UA frame correctly received.\n");
-        alarmEnabled = FALSE;
-        STOP = FALSE;
-    } else
-    {
-        printf("Maximum time has been reached\n");
-        alarmCount++;
-    }
     
-
+    printf("alarmCount = %i\n",alarmCount);
     
-    }
-    
-
-    
-    
-    
-    
-
-
-
-
-    
-
     // Close serial port
     if (closeSerialPort() < 0)
     {
