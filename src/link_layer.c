@@ -36,6 +36,9 @@ enum state_machine
 ////////////////////////////////////////////////
 int llOpenTx(LinkLayer llParameters)
 {
+
+    int alarmCount = 0;
+
     if (openSerialPort(llParameters.serialPort, llParameters.baudRate) < 0)
     {
         perror("openSerialPort");
@@ -53,39 +56,39 @@ int llOpenTx(LinkLayer llParameters)
     set_frame[3] = BCC1(A_TX, SET);
     set_frame[4] = FLAG;
 
-    int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
+    volatile int STOP = TRUE;
+    int alarmEnabled = 1;
 
-    if (bytes < 0)
-    {
+    while (STOP == FALSE && alarmCount < 4) {
+        
+        int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
+
+        if (bytes < 0)
+        {
         perror("writeBytesSerialPort");
         closeSerialPort();
         return -1;
-    }
+        }
 
-    if (bytes != SET_FRAME_SIZE)
-    {
-        printf("SET frame was not completely sent.\n");
-        closeSerialPort();
-        return -1;
-    }
+        if (bytes != SET_FRAME_SIZE)
+        {
+            printf("SET frame was not completely sent.\n");
+            closeSerialPort();
+            return -1;
+        }
 
     printf("%d bytes written to serial port\n", bytes);
-    
-    
-    
-    // 
+
     alarm(3);
-    int alarmEnabled = FALSE;
-    int alarmCount = 0;
-    //
+    alarmEnabled = TRUE;
 
-
-
+    
     // Receive UA frame
     enum state_machine state = OTHER_RCVD;
     int frame_received = FALSE;
+    
 
-    while (!frame_received && alarmEnabled )
+    while (!frame_received && alarmEnabled)
     {
         // Read one byte from serial port.
         // Check how many bytes were actually read by reading the return value.
@@ -139,14 +142,40 @@ int llOpenTx(LinkLayer llParameters)
 
         case BCC_RCVD:
             if (byte == FLAG)
+            {
                 frame_received = TRUE;
+                
+            }
             else
                 state = OTHER_RCVD;
             break;
         }
     }
+    if (frame_received)
+    {
+        printf("UA frame correctly received.\n");
+        alarmEnabled = FALSE;
+        STOP = FALSE;
+    } else
+    {
+        printf("Maximum time has been reached\n");
+        alarmCount++;
+    }
+    
 
-    printf("UA frame correctly received.\n");
+    
+    }
+    
+
+    
+    
+    
+    
+
+
+
+
+    
 
     // Close serial port
     if (closeSerialPort() < 0)
