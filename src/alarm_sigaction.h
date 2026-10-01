@@ -12,6 +12,9 @@
 #define FALSE 0
 #define TRUE 1
 
+extern int alarmEnabled;
+extern int alarmCount;
+
 // Alarm function handler.
 // This function will run whenever the signal SIGALRM is received.
 void alarmHandler(int signal);

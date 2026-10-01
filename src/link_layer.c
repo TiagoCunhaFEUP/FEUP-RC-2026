@@ -31,19 +31,21 @@ enum state_machine
     BCC_RCVD
 };
 
+
+
 ////////////////////////////////////////////////
 // LLOPEN
 ////////////////////////////////////////////////
 int llOpenTx(LinkLayer llParameters)
 {
 
-    int alarmCount = 0;
+    
 
     if (openSerialPort(llParameters.serialPort, llParameters.baudRate) < 0)
     {
         perror("openSerialPort");
         return -1;
-    }
+    } 
 
     printf("Serial port %s opened\n", llParameters.serialPort);
 
@@ -57,19 +59,37 @@ int llOpenTx(LinkLayer llParameters)
     set_frame[4] = FLAG;
 
     
-    int alarmEnabled = 1;
+    
+    // alarm configuration
+    
+    struct sigaction act = {0};
+    act.sa_handler = &alarmHandler;
+    if (sigaction(SIGALRM, &act, NULL) == -1)
+    {
+        perror("sigaction");
+        exit(1);
+    }
+
+    printf("Alarm configured\n");
+
+
+// -----------------------------------------------
+
+    alarmCount = 0;
+    alarmEnabled = TRUE;
+    
     int frame_received = FALSE;
 
     while (!frame_received && alarmCount < 4) {
         
         int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
 
-        if (bytes < 0)
+        /* if (bytes < 0)
         {
         perror("writeBytesSerialPort");
         closeSerialPort();
         return -1;
-        }
+        } */
 
         if (bytes != SET_FRAME_SIZE)
         {
@@ -95,17 +115,20 @@ int llOpenTx(LinkLayer llParameters)
             // Check how many bytes were actually read by reading the return value.
             unsigned char byte;
             int bytes = readByteSerialPort(&byte);
-
-            /*if (bytes < 0)
+            
+            
+            // This piece of code makes the code not work -> It prints the message " readByteSerialPort: Interrupted system call "
+           /* if (bytes < 0)
             {
                 perror("readByteSerialPort");
                 if (closeSerialPort() < 0)
                     perror("closeSerialPort");
                 return -1;
-            }
+            } */
 
             if (bytes == 0)
-                continue;*/
+                 continue;
+
             if (bytes > 0)
             {
                 printf("Byte received: 0x%02X\n", byte);
@@ -154,17 +177,12 @@ int llOpenTx(LinkLayer llParameters)
                     state = OTHER_RCVD;
                 break;
             }
-            if (frame_received)
+            if ( state == BCC_RCVD && frame_received)
             {
                 printf("UA frame correctly received.\n");
-                alarmEnabled = FALSE;
-                alarm(0);
+                alarm(0); // turn off alarm
             } 
-            else
-            {
-                printf("Maximum time has been reached\n");
-                alarmCount++;
-            }
+            
         }
     }
     
