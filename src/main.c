@@ -8,9 +8,8 @@
 #include <string.h>
 
 #include "application_layer.h"
+#include "macros.h"
 
-#define N_TRIES 3
-#define TIMEOUT 4
 
 // Arguments:
 //   $1: /dev/ttySxx or /tmp/ttySxx

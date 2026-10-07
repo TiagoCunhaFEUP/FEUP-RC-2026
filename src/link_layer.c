@@ -4,23 +4,13 @@
 
 #include "link_layer.h"
 #include "serial_port.h"
+#include "macros.h"
 
 #include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
 
-// MISC
-#define _POSIX_SOURCE 1 // POSIX compliant source
-#define SET_FRAME_SIZE 5
-#define UA_FRAME_SIZE 5
 
-// Connection establishment arrays
-#define FLAG 0x7E
-#define A_TX 0x03
-#define A_RX 0x01
-#define SET 0x03
-#define UA 0x07
-#define BCC1(a, c) ((a) ^ (c))
 
 int alarmEnabled = FALSE;
 int alarmCount = 0;
@@ -34,6 +24,16 @@ enum state_machine
     BCC_RCVD
 };
 
+enum I_frame_state_machine
+{
+    STATE_0,
+    STATE_1,
+    STATE_2,
+    STATE_3,
+    STATE_4,
+    STATE_5,
+    STATE_6,
+};
 void alarmHandler(int signal)
 {
     alarmEnabled = FALSE;
@@ -324,6 +324,81 @@ int llReceive(unsigned char *packet)
 {
     // TODO: Implement this function
 
+
+    int i_frame_received = FALSE;
+
+    enum I_frame_state_machine state = STATE_0;
+    
+    while (!i_frame_received) 
+    {    
+        
+
+        while (!i_frame_received && state != STATE_6)
+        {
+
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
+
+            if (bytes < 0)
+            {
+                perror("readByteSerialPort");
+                if (closeSerialPort() < 0)
+                    perror("closeSerialPort");
+                return -1;
+            }
+
+            unsigned char a;
+            unsigned char c;
+            unsigned char bcc1;
+
+            switch (state)
+            {
+            case STATE_0:
+                if (byte == FLAG)
+                {
+                    state = STATE_1;
+                }
+                break;
+            case STATE_1:
+                if (byte != FLAG)
+                {
+                    a = byte;
+                    state = STATE_2;
+                }
+                break;
+            case STATE_2:
+                    c = byte;
+                    state = STATE_3;
+                break;
+            case STATE_3:
+                bcc1 = byte;
+                break;
+            case STATE_4:
+                if (bcc1 == BCC1(a, c))
+                    {
+                        state = STATE_5;
+                    }
+                else
+                {
+                    state = STATE_0;
+                }
+                break;
+            case STATE_5:
+                if (byte == FLAG)
+                {
+                    state = STATE_6;
+                }
+                break;
+            case STATE_6:
+                i_frame_received = TRUE;
+                break;
+
+            default:
+                printf("Reached impossible state.\n");
+                return -1;
+            }
+        }
+    }
     return 0;
 }
 
