@@ -17,4 +17,7 @@
 #define UA 0x07
 #define BCC1(a, c) ((a) ^ (c))
 
+// Max packet Size 256 bytes
+#define MAX_PACKET_SIZE 256
+
 #endif // MACROS_H

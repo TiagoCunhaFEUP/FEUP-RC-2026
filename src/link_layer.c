@@ -325,33 +325,11 @@ int llReceive(unsigned char *packet)
     // TODO: Implement this function
 
 
-    int i_frame_received = FALSE;
+    int index = 0;
 
-    enum I_frame_state_machine state = STATE_0;
     
-    while (!i_frame_received) 
-    {    
-        
 
-        while (!i_frame_received && state != STATE_6)
-        {
-
-            unsigned char byte;
-            int bytes = readByteSerialPort(&byte);
-
-            if (bytes < 0)
-            {
-                perror("readByteSerialPort");
-                if (closeSerialPort() < 0)
-                    perror("closeSerialPort");
-                return -1;
-            }
-
-            unsigned char a;
-            unsigned char c;
-            unsigned char bcc1;
-
-            switch (state)
+            /*switch (state)
             {
             case STATE_0:
                 if (byte == FLAG)
@@ -396,9 +374,7 @@ int llReceive(unsigned char *packet)
             default:
                 printf("Reached impossible state.\n");
                 return -1;
-            }
-        }
-    }
+            } */
     return 0;
 }
 
