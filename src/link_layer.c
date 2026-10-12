@@ -31,8 +31,7 @@ enum I_frame_state_machine
     STATE_2,
     STATE_3,
     STATE_4,
-    STATE_5,
-    STATE_6,
+    STATE_5
 };
 void alarmHandler(int signal)
 {
@@ -327,9 +326,35 @@ int llReceive(unsigned char *packet)
 
     int index = 0;
 
-    
+    unsigned char a;
+    unsigned char c;
+    unsigned char bcc1;
 
-            /*switch (state)
+    int i_frame_received = FALSE;
+
+    enum I_frame_state_machine state = STATE_0;
+    
+    while (!i_frame_received) 
+    {    
+        
+
+        while (!i_frame_received && state != STATE_5)
+        {
+
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
+
+            if (bytes < 0)
+            {
+                perror("readByteSerialPort");
+                if (closeSerialPort() < 0)
+                    perror("closeSerialPort");
+                return -1;
+            }
+
+            if (bytes == 0) continue;
+
+            switch (state)
             {
             case STATE_0:
                 if (byte == FLAG)
@@ -350,31 +375,28 @@ int llReceive(unsigned char *packet)
                 break;
             case STATE_3:
                 bcc1 = byte;
-                break;
-            case STATE_4:
                 if (bcc1 == BCC1(a, c))
                     {
-                        state = STATE_5;
+                        state = STATE_4;
                     }
                 else
                 {
                     state = STATE_0;
                 }
                 break;
-            case STATE_5:
+            case STATE_4:
                 if (byte == FLAG)
                 {
-                    state = STATE_6;
+                    state = STATE_5;
+                    i_frame_received = TRUE;
                 }
                 break;
-            case STATE_6:
-                i_frame_received = TRUE;
-                break;
-
             default:
                 printf("Reached impossible state.\n");
                 return -1;
-            } */
+            }
+        }
+    }
     return 0;
 }
 
