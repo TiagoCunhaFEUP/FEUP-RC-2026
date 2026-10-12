@@ -375,7 +375,7 @@ int llReceive(unsigned char *packet)
                 break;
             case STATE_3:
                 bcc1 = byte;
-                if (bcc1 == BCC1(a, c))
+                if (bcc1 == BCC1(a, c)) // header
                     {
                         state = STATE_4;
                     }
@@ -389,6 +389,41 @@ int llReceive(unsigned char *packet)
                 {
                     state = STATE_5;
                     i_frame_received = TRUE;
+                } else { 
+                    if (byte == 0x7d) { // byte destuffing
+                        
+                        unsigned char next_byte;
+                        int bytes = readByteSerialPort(&next_byte);
+
+                        if (bytes < 0)
+                        {
+                            perror("readByteSerialPort");
+                            if (closeSerialPort() < 0)
+                                perror("closeSerialPort");
+                            return -1;
+                        }
+
+                        if (bytes == 0) while (bytes == 0) {
+                            bytes = readByteSerialPort(&next_byte);
+                             if (bytes < 0)
+                            {
+                                perror("readByteSerialPort");
+                                if (closeSerialPort() < 0)
+                                    perror("closeSerialPort");
+                                return -1;
+                            }
+                        }
+
+                        if (next_byte == 0x5e) {
+                            packet[index++] = 0x7e;
+                        } else if (next_byte == 0x5d) {
+                            packet[index++] = 0x7d;
+                        } else {
+                            printf("Invalid byte stuffing.\n");
+                            index = 0;
+                            state = STATE_0;
+                        } 
+                    } else packet[index++] = byte; // in case byte received is not a FLAG 
                 }
                 break;
             default:
