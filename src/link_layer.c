@@ -390,6 +390,7 @@ int llReceive(unsigned char *packet)
                 {
                     state = STATE_5;
                     i_frame_received = TRUE;
+                    
                 } else { 
                     if (byte == 0x7d) { // byte destuffing
                         
@@ -433,24 +434,37 @@ int llReceive(unsigned char *packet)
             }
         }
 
-        unsigned int bcc2_xor = packet[index - 1]; // last byte inside of packet is bcc2
-        unsigned int bytes_xor = packet[0];
-        for (unsigned int i = 1; i < index -1; i++) {
-            bytes_xor ^= packet[i]; 
-        }
-        if (bytes_xor == bcc2_xor) {
-            // bcc2 validated
-            printf("BCC2 is validated.\n");
-            packet[index-1] = '\0';
-            i_frame_validated = TRUE; // exits loop 
-            
-        } else {
-            printf("BCC2 is invalid. Discarding information.\n");
+        if (index == 0) {
+            printf("I Frame did not send BCC2. Invalid.\n");
             state = STATE_0;
+            index = 0;
+            i_frame_received = FALSE;
+        } else {
 
+            if (!i_frame_validated) {
+
+
+                unsigned char bcc2_received = packet[index - 1]; // last byte inside of packet is bcc2
+                unsigned char bcc2_calculated = packet[0];
+                for (unsigned char i = 1; i < index -1; i++) {
+                    bcc2_calculated ^= packet[i]; 
+                }
+                if (bcc2_calculated == bcc2_received) {
+                    // bcc2 validated
+                    printf("BCC2 is validated.\n");
+                    i_frame_validated = TRUE; // exits loop 
+
+                } else {
+                    printf("BCC2 is invalid. Discarding information.\n");
+                    state = STATE_0;
+                    index = 0;
+                    i_frame_received = FALSE; 
+                }
+
+            }
         }
     }
-    return 0;
+    return (index -1); // return payload size 
 }
 
 ////////////////////////////////////////////////
