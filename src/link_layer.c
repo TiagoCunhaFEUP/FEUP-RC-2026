@@ -331,10 +331,11 @@ int llReceive(unsigned char *packet)
     unsigned char bcc1;
 
     int i_frame_received = FALSE;
+    int i_frame_validated = FALSE;
 
     enum I_frame_state_machine state = STATE_0;
     
-    while (!i_frame_received) 
+    while (!i_frame_validated) 
     {    
         
 
@@ -430,6 +431,23 @@ int llReceive(unsigned char *packet)
                 printf("Reached impossible state.\n");
                 return -1;
             }
+        }
+
+        unsigned int bcc2_xor = packet[index - 1]; // last byte inside of packet is bcc2
+        unsigned int bytes_xor = packet[0];
+        for (unsigned int i = 1; i < index -1; i++) {
+            bytes_xor ^= packet[i]; 
+        }
+        if (bytes_xor == bcc2_xor) {
+            // bcc2 validated
+            printf("BCC2 is validated.\n");
+            packet[index-1] = '\0';
+            i_frame_validated = TRUE; // exits loop 
+            
+        } else {
+            printf("BCC2 is invalid. Discarding information.\n");
+            state = STATE_0;
+
         }
     }
     return 0;
