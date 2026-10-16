@@ -33,6 +33,9 @@ enum I_frame_state_machine
     STATE_4,
     STATE_5
 };
+
+int expectedNumber = 0; // used in response frames
+
 void alarmHandler(int signal)
 {
     alarmEnabled = FALSE;
@@ -405,7 +408,7 @@ int llReceive(unsigned char *packet)
                             return -1;
                         }
 
-                        if (bytes == 0) while (bytes == 0) {
+                        if (bytes == 0) while (bytes == 0) { // used in case no byte is read 
                             bytes = readByteSerialPort(&next_byte);
                              if (bytes < 0)
                             {
