@@ -17,6 +17,12 @@
 #define UA 0x07
 #define BCC1(a, c) ((a) ^ (c))
 
+
+// Supervision frame
+#define RR0 0XAA
+#define RR1 0XAB
+#define REJ0 0x54
+#define REJ1 0x55
 // Max packet Size 256 bytes
 #define MAX_PACKET_SIZE 256
 
