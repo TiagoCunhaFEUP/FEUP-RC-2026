@@ -486,3 +486,20 @@ int llCloseRx()
 
     return 0;
 }
+
+
+int createSupervisionFrameRx(int expectedNumber, int status) { // status indicates if its a RR or a REJ - 0 -> RR, 1 -> REJ 
+    unsigned char s_frame[5];
+    
+    s_frame[0] = FLAG;
+    s_frame[1] = A_RX;
+    if (!status) {
+        s_frame[2] = (expectedNumber) ? RR1 : RR0;
+    } else {
+        s_frame[2] = (expectedNumber) ? REJ1 : REJ0;
+    }
+    s_frame[3] = s_frame[1] ^ s_frame[2];
+    
+    s_frame[4] = FLAG;
+    return 0;
+}
