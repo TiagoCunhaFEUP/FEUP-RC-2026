@@ -26,4 +26,7 @@
 // Max packet Size 256 bytes
 #define MAX_PACKET_SIZE 256
 
+// codes
+#define REJ 0
+#define RR 1
 #endif // MACROS_H

@@ -14,6 +14,8 @@
 
 int alarmEnabled = FALSE;
 int alarmCount = 0;
+unsigned char current_frame = 0; // USED TO count what frame I am (0/1 (?))
+unsigned char frame_received;
 
 enum state_machine
 {
@@ -375,6 +377,7 @@ int llReceive(unsigned char *packet)
                 break;
             case STATE_2:
                     c = byte;
+                    frame_received = (c >> 7);
                     state = STATE_3;
                 break;
             case STATE_3:
@@ -455,18 +458,32 @@ int llReceive(unsigned char *packet)
                 if (bcc2_calculated == bcc2_received) {
                     // bcc2 validated
                     printf("BCC2 is validated.\n");
-                    i_frame_validated = TRUE; // exits loop 
+
+                    if (frame_received == current_frame) {
+                        i_frame_validated = TRUE; // exits loop
+                        current_frame = (current_frame) ? 0: 1;
+                        sendSupervisionFrameRx(&current_frame, RR);
+                        
+                    } else {
+                        sendSupervisionFrameRx(&current_frame, RR);
+                    }
 
                 } else {
-                    printf("BCC2 is invalid. Discarding information.\n");
+                    printf("BCC2 is invalid. Discarding information.\n"); // send REJ(current_frame)
                     state = STATE_0;
                     index = 0;
-                    i_frame_received = FALSE; 
+                    i_frame_received = FALSE;
+                    
+                    sendSupervisionFrameRx(&current_frame, REJ);
                 }
 
             }
         }
     }
+
+    // after packet is formed. We must send the response
+
+
     return (index -1); // return payload size 
 }
 
@@ -488,15 +505,15 @@ int llCloseRx()
 }
 
 
-int sendSupervisionFrameRx(int expectedNumber, int status) { // status indicates if its a RR or a REJ - 0 -> RR, 1 -> REJ 
+int sendSupervisionFrameRx(unsigned char *expectedNumber, int status) { // status indicates if its a RR or a REJ - 0 -> RR, 1 -> REJ 
     unsigned char s_frame[5];
     
     s_frame[0] = FLAG;
     s_frame[1] = A_RX;
     if (!status) {
-        s_frame[2] = (expectedNumber) ? RR1 : RR0;
+        s_frame[2] = (*expectedNumber) ? RR1 : RR0;
     } else {
-        s_frame[2] = (expectedNumber) ? REJ1 : REJ0;
+        s_frame[2] = (*expectedNumber) ? REJ1 : REJ0;
     }
     s_frame[3] = s_frame[1] ^ s_frame[2];
     
