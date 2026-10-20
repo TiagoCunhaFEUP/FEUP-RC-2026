@@ -15,6 +15,10 @@
 int alarmEnabled = FALSE;
 int alarmCount = 0;
 
+int current_frame = 0;
+int rx_rr = 1;
+int rx_rej = 0;
+
 enum state_machine
 {
     OTHER_RCVD,
@@ -455,7 +459,7 @@ int llReceive(unsigned char *packet)
                 if (bcc2_calculated == bcc2_received) {
                     // bcc2 validated
                     printf("BCC2 is validated.\n");
-                    i_frame_validated = TRUE; // exits loop 
+                    i_frame_validated = TRUE; // exits loop
 
                 } else {
                     printf("BCC2 is invalid. Discarding information.\n");
@@ -467,6 +471,8 @@ int llReceive(unsigned char *packet)
             }
         }
     }
+
+
     return (index -1); // return payload size 
 }
 
