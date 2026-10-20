@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "macros.h"
 
 int end_packet_received = FALSE;
 unsigned char packet[MAX_PAYLOAD_SIZE];
@@ -50,7 +51,21 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                 return;
             }
 
-            
+            switch (packet[0]) {
+                case START:
+                    
+                    break;
+                case DATA:
+
+                    break;
+                case END:
+
+                    break;
+                default:
+                    printf("Application layer: array is not a known packet.\n");
+                    // fazer alguma coisa (?)
+                    break;
+            }
         }
     }
     else
