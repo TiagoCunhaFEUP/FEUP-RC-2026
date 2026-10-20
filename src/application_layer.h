@@ -20,4 +20,8 @@
 void applicationLayer(const char *serialPort, const char *role, int baudRate,
                       int nTries, int timeout, const char *filename);
 
+void parse_start_packet(const unsigned char *packet, int packet_size);
+void parse_data_packet(const unsigned char *packet, int packet_size);
+void parse_end_packet(const unsigned char *packet, int packet_size);
+
 #endif // APPLICATION_LAYER_H

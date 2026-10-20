@@ -4,28 +4,34 @@
 
 #include "link_layer.h"
 #include "serial_port.h"
-#include "macros.h"
 
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
-
-
+#include "macros.h"
 
 int alarmEnabled = FALSE;
 int alarmCount = 0;
 
-int current_frame = 0;
-int rx_rr = 1;
-int rx_rej = 0;
+int sequenceNumber = 0;
 
-enum state_machine
+enum s_state_machine
 {
-    OTHER_RCVD,
+    OTHER,
     FLAG_RCVD,
     A_RCVD,
     C_RCVD,
     BCC_RCVD
+};
+
+enum i_state_machine
+{
+    i_OTHER,
+    i_FLAG_RCVD,
+    i_A_RCVD,
+    i_C_RCVD,
+    i_BCC_RCVD
 };
 
 enum I_frame_state_machine
@@ -34,8 +40,7 @@ enum I_frame_state_machine
     STATE_1,
     STATE_2,
     STATE_3,
-    STATE_4,
-    STATE_5
+    STATE_4
 };
 
 int expectedNumber = 0; // used in response frames
@@ -47,13 +52,34 @@ void alarmHandler(int signal)
     printf("Alarm #%d received\n", alarmCount);
 }
 
+int sendSupervisionFrameRx(int expectedNumber, int status)
+{
+    // status indicates if its a RR or a REJ - 0 -> RR, 1 -> REJ
+    unsigned char s_frame[5];
+
+    s_frame[0] = FLAG;
+    s_frame[1] = A_TX;
+    if (!status)
+    {
+        s_frame[2] = (expectedNumber) ? RR_1 : RR_0;
+    }
+    else
+    {
+        s_frame[2] = (expectedNumber) ? REJ_1 : REJ_0;
+    }
+    s_frame[3] = s_frame[1] ^ s_frame[2];
+
+    s_frame[4] = FLAG;
+    return writeBytesSerialPort(s_frame, 5);
+}
+
 ////////////////////////////////////////////////
 // LLOPEN
 ////////////////////////////////////////////////
 int llOpenTx(LinkLayer llParameters)
 {
     alarmCount = 0;
-    
+
     if (openSerialPort(llParameters.serialPort, llParameters.baudRate) < 0)
     {
         perror("openSerialPort");
@@ -86,7 +112,7 @@ int llOpenTx(LinkLayer llParameters)
 
     int frame_received = FALSE;
 
-    while (!frame_received && alarmCount < 3)
+    while (!frame_received && alarmCount < N_TRIES)
     {
         int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
 
@@ -107,11 +133,11 @@ int llOpenTx(LinkLayer llParameters)
         printf("%d bytes written to serial port\n", bytes);
 
         // Start 3-second alarm
-        alarm(3);
+        alarm(TIMEOUT);
         alarmEnabled = TRUE;
 
         // Receive UA frame
-        enum state_machine state = OTHER_RCVD;
+        enum s_state_machine state = OTHER;
 
         while (!frame_received && alarmEnabled)
         {
@@ -135,16 +161,16 @@ int llOpenTx(LinkLayer llParameters)
 
             switch (state)
             {
-            case OTHER_RCVD:
+            case OTHER:
                 if (byte == FLAG)
                     state = FLAG_RCVD;
                 break;
 
             case FLAG_RCVD:
-                if (byte == A_RX)
+                if (byte == A_TX)
                     state = A_RCVD;
                 else if (byte != FLAG)
-                    state = OTHER_RCVD;
+                    state = OTHER;
                 break;
 
             case A_RCVD:
@@ -153,23 +179,23 @@ int llOpenTx(LinkLayer llParameters)
                 else if (byte == FLAG)
                     state = FLAG_RCVD;
                 else
-                    state = OTHER_RCVD;
+                    state = OTHER;
                 break;
 
             case C_RCVD:
-                if (byte == BCC1(A_RX, UA))
+                if (byte == BCC1(A_TX, UA))
                     state = BCC_RCVD;
                 else if (byte == FLAG)
                     state = FLAG_RCVD;
                 else
-                    state = OTHER_RCVD;
+                    state = OTHER;
                 break;
 
             case BCC_RCVD:
                 if (byte == FLAG)
                     frame_received = TRUE;
                 else
-                    state = OTHER_RCVD;
+                    state = OTHER;
                 break;
             }
         }
@@ -181,7 +207,6 @@ int llOpenTx(LinkLayer llParameters)
     if (frame_received)
     {
         printf("UA frame correctly received.\n");
-        printf("Serial port %s closed\n", llParameters.serialPort);
         return 0;
     }
 
@@ -208,7 +233,7 @@ int llOpenRx(LinkLayer llParameters)
     printf("\nSerial port %s opened\n", llParameters.serialPort);
 
     // Receive SET frame
-    enum state_machine state = OTHER_RCVD;
+    enum i_state_machine state = OTHER;
     int frame_received = FALSE;
 
     while (!frame_received)
@@ -233,7 +258,7 @@ int llOpenRx(LinkLayer llParameters)
 
         switch (state)
         {
-        case OTHER_RCVD:
+        case OTHER:
             if (byte == FLAG)
                 state = FLAG_RCVD;
             break;
@@ -242,7 +267,7 @@ int llOpenRx(LinkLayer llParameters)
             if (byte == A_TX)
                 state = A_RCVD;
             else if (byte != FLAG)
-                state = OTHER_RCVD;
+                state = OTHER;
             break;
 
         case A_RCVD:
@@ -251,7 +276,7 @@ int llOpenRx(LinkLayer llParameters)
             else if (byte == FLAG)
                 state = FLAG_RCVD;
             else
-                state = OTHER_RCVD;
+                state = OTHER;
             break;
 
         case C_RCVD:
@@ -260,14 +285,14 @@ int llOpenRx(LinkLayer llParameters)
             else if (byte == FLAG)
                 state = FLAG_RCVD;
             else
-                state = OTHER_RCVD;
+                state = OTHER;
             break;
 
         case BCC_RCVD:
             if (byte == FLAG)
                 frame_received = TRUE;
             else
-                state = OTHER_RCVD;
+                state = OTHER;
             break;
         }
     }
@@ -278,9 +303,9 @@ int llOpenRx(LinkLayer llParameters)
     unsigned char ua_frame[UA_FRAME_SIZE];
 
     ua_frame[0] = FLAG;
-    ua_frame[1] = A_RX;
+    ua_frame[1] = A_TX;
     ua_frame[2] = UA;
-    ua_frame[3] = BCC1(A_RX, UA);
+    ua_frame[3] = BCC1(A_TX, UA);
     ua_frame[4] = FLAG;
 
     int bytes = writeBytesSerialPort(ua_frame, UA_FRAME_SIZE);
@@ -301,35 +326,197 @@ int llOpenRx(LinkLayer llParameters)
 
     printf("%d bytes written to serial port\n", bytes);
 
-    // Close serial port
-    if (closeSerialPort() < 0)
-    {
-        perror("closeSerialPort");
-        return -1;
-    }
-
-    printf("Serial port %s closed\n", llParameters.serialPort);
-
     return 0;
 }
 
 ////////////////////////////////////////////////
 // LLSEND
 ////////////////////////////////////////////////
-int llSend(const unsigned char *buf, int bufSize)
+int llSend(const unsigned char* buf, int bufSize)
 {
-    // TODO: Implement this function
+    // Building the transmission packets from the data array
+    if (buf == NULL || bufSize <= 0 || bufSize > MAX_PAYLOAD_SIZE)
+        return -1;
 
-    return 0;
+    alarmCount = 0;
+
+    int frameSize = bufSize + 6;
+
+    unsigned char* i_frame = malloc(frameSize);
+
+    if (i_frame == NULL)
+        return -1;
+
+    i_frame[0] = FLAG;
+    i_frame[1] = A_TX;
+    i_frame[2] = sequenceNumber == 0 ? I_FRAME_NR_0 : I_FRAME_NR_1;
+    i_frame[3] = BCC1(i_frame[1], i_frame[2]);
+
+    unsigned char bcc2 = 0;
+    for (int i = 0; i < bufSize; i++)
+    {
+        i_frame[4 + i] = buf[i];
+        bcc2 ^= buf[i];
+    }
+
+    i_frame[4 + bufSize] = bcc2;
+    i_frame[5 + bufSize] = FLAG;
+
+    int stuffedFrameSize = 2 * bufSize + 7;
+
+    unsigned char* stuffedIFrame = malloc(stuffedFrameSize);
+
+    if (stuffedIFrame == NULL)
+    {
+        free(i_frame);
+        return -1;
+    }
+
+    stuffedIFrame[0] = i_frame[0];
+    int stuffedIndex = 1;
+    stuffedIFrame[stuffedIndex++] = i_frame[1];
+    stuffedIFrame[stuffedIndex++] = i_frame[2];
+    stuffedIFrame[stuffedIndex++] = i_frame[3];
+
+    // Byte stuffing from the first data packet to the BCC2 byte
+    for (int i = 4; i <= 4 + bufSize; i++)
+    {
+        if (i_frame[i] == FLAG)
+        {
+            stuffedIFrame[stuffedIndex++] = 0x7D;
+            stuffedIFrame[stuffedIndex++] = 0x5E;
+        }
+        else if (i_frame[i] == 0x7D)
+        {
+            stuffedIFrame[stuffedIndex++] = 0x7D;
+            stuffedIFrame[stuffedIndex++] = 0x5D;
+        }
+        else stuffedIFrame[stuffedIndex++] = i_frame[i];
+    }
+
+    stuffedIFrame[stuffedIndex++] = i_frame[5 + bufSize];
+
+    // Packet transmission
+    int frameAccepted = FALSE;
+    int acknowledgementReceived = FALSE;
+
+    while (!frameAccepted && alarmCount < N_TRIES)
+    {
+        int bytesWritten = writeBytesSerialPort(stuffedIFrame, stuffedIndex);
+
+        if (bytesWritten < 0)
+        {
+            perror("writeBytesSerialPort");
+            free(i_frame);
+            free(stuffedIFrame);
+            return -1;
+        }
+
+        if (bytesWritten != stuffedIndex)
+        {
+            fprintf(stderr, "I-frame was not completely sent.\n");
+            free(i_frame);
+            free(stuffedIFrame);
+            return -1;
+        }
+
+        printf("%d i-frame bytes written to serial port\n", bytesWritten);
+
+        // Acknowledgement
+        enum i_state_machine state = i_OTHER;
+        unsigned char controlByte = 0;
+
+        acknowledgementReceived = FALSE;
+
+        alarmEnabled = TRUE;
+        alarm(TIMEOUT);
+
+        while (!acknowledgementReceived && alarmEnabled)
+        {
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
+
+            if (bytes < 0)
+            {
+                perror("readByteSerialPort");
+                alarm(0);
+                alarmEnabled = FALSE;
+                free(i_frame);
+                free(stuffedIFrame);
+                return -1;
+            }
+
+            if (bytes == 0)
+                continue;
+
+            switch (state)
+            {
+            case i_OTHER:
+                if (byte == FLAG)
+                    state = i_FLAG_RCVD;
+                break;
+
+            case i_FLAG_RCVD:
+                if (byte == A_TX)
+                    state = i_A_RCVD;
+                else if (byte != FLAG)
+                    state = i_OTHER;
+                break;
+
+            case i_A_RCVD:
+                if (byte == RR_0 || byte == RR_1 ||
+                    byte == REJ_0 || byte == REJ_1)
+                {
+                    controlByte = byte;
+                    state = i_C_RCVD;
+                }
+                else state = i_OTHER;
+                break;
+
+            case i_C_RCVD:
+                if (byte == BCC1(A_TX, controlByte))
+                {
+                    state = i_BCC_RCVD;
+                }
+                else state = i_OTHER;
+                break;
+
+            case i_BCC_RCVD:
+                if (byte == FLAG)
+                {
+                    acknowledgementReceived = TRUE;
+                    if (controlByte == (sequenceNumber == 0 ? RR_1 : RR_0))
+                        frameAccepted = TRUE;
+                }
+                else state = i_OTHER;
+                break;
+            }
+        }
+
+        if (frameAccepted)
+        {
+            alarm(0);
+            alarmEnabled = FALSE;
+
+            sequenceNumber = 1 - sequenceNumber;
+            free(i_frame);
+            free(stuffedIFrame);
+            return bufSize;
+        }
+    }
+
+    free(i_frame);
+    free(stuffedIFrame);
+    return -1;
 }
 
 ////////////////////////////////////////////////
 // LLRECEIVE
 ////////////////////////////////////////////////
-int llReceive(unsigned char *packet)
+int llReceive(unsigned char* packet)
 {
-    // TODO: Implement this function
-
+    if (packet == NULL)
+        return -1;
 
     int index = 0;
 
@@ -341,14 +528,11 @@ int llReceive(unsigned char *packet)
     int i_frame_validated = FALSE;
 
     enum I_frame_state_machine state = STATE_0;
-    
-    while (!i_frame_validated) 
-    {    
-        
 
-        while (!i_frame_received && state != STATE_5)
+    while (!i_frame_validated)
+    {
+        while (!i_frame_received)
         {
-
             unsigned char byte;
             int bytes = readByteSerialPort(&byte);
 
@@ -378,15 +562,15 @@ int llReceive(unsigned char *packet)
                 }
                 break;
             case STATE_2:
-                    c = byte;
-                    state = STATE_3;
+                c = byte;
+                state = STATE_3;
                 break;
             case STATE_3:
                 bcc1 = byte;
-                if (bcc1 == BCC1(a, c)) // header
-                    {
-                        state = STATE_4;
-                    }
+                if (a == A_TX && (c == I_FRAME_NR_0 || c == I_FRAME_NR_1) && bcc1 == BCC1(a, c))
+                {
+                    state = STATE_4;
+                }
                 else
                 {
                     state = STATE_0;
@@ -395,14 +579,15 @@ int llReceive(unsigned char *packet)
             case STATE_4:
                 if (byte == FLAG)
                 {
-                    state = STATE_5;
                     i_frame_received = TRUE;
-                    
-                } else { 
-                    if (byte == 0x7d) { // byte destuffing
-                        
+                }
+                else
+                {
+                    if (byte == 0x7D)
+                    {
+                        // byte destuffing
                         unsigned char next_byte;
-                        int bytes = readByteSerialPort(&next_byte);
+                        bytes = readByteSerialPort(&next_byte);
 
                         if (bytes < 0)
                         {
@@ -412,68 +597,80 @@ int llReceive(unsigned char *packet)
                             return -1;
                         }
 
-                        if (bytes == 0) while (bytes == 0) { // used in case no byte is read 
-                            bytes = readByteSerialPort(&next_byte);
-                             if (bytes < 0)
+                        if (bytes == 0)
+                        {
+                            while (bytes == 0)
                             {
-                                perror("readByteSerialPort");
-                                if (closeSerialPort() < 0)
-                                    perror("closeSerialPort");
-                                return -1;
+                                // used in case no byte is read
+                                bytes = readByteSerialPort(&next_byte);
+                                if (bytes < 0)
+                                {
+                                    perror("readByteSerialPort");
+                                    if (closeSerialPort() < 0)
+                                        perror("closeSerialPort");
+                                    return -1;
+                                }
                             }
                         }
 
-                        if (next_byte == 0x5e) {
-                            packet[index++] = 0x7e;
-                        } else if (next_byte == 0x5d) {
-                            packet[index++] = 0x7d;
-                        } else {
+                        if (next_byte == 0x5E)
+                        {
+                            packet[index++] = 0x7E;
+                        }
+                        else if (next_byte == 0x5D)
+                        {
+                            packet[index++] = 0x7D;
+                        }
+                        else
+                        {
                             printf("Invalid byte stuffing.\n");
                             index = 0;
                             state = STATE_0;
-                        } 
-                    } else packet[index++] = byte; // in case byte received is not a FLAG 
+                        }
+                    }
+                    else packet[index++] = byte; // in case byte received is not a FLAG or 7D
                 }
                 break;
-            default:
-                printf("Reached impossible state.\n");
-                return -1;
             }
         }
 
-        if (index == 0) {
-            printf("I Frame did not send BCC2. Invalid.\n");
-            state = STATE_0;
+        if (index < 2)
+        {
+            //printf("I Frame has no payload or BCC2. Invalid.\n");
             index = 0;
+            state = STATE_0;
             i_frame_received = FALSE;
-        } else {
-
-            if (!i_frame_validated) {
-
-
+        }
+        else
+        {
+            if (!i_frame_validated)
+            {
                 unsigned char bcc2_received = packet[index - 1]; // last byte inside of packet is bcc2
                 unsigned char bcc2_calculated = packet[0];
-                for (unsigned char i = 1; i < index -1; i++) {
-                    bcc2_calculated ^= packet[i]; 
+                for (int i = 1; i < index - 1; i++)
+                {
+                    bcc2_calculated ^= packet[i];
                 }
                 if (bcc2_calculated == bcc2_received) {
-                    // bcc2 validated
-                    printf("BCC2 is validated.\n");
-                    i_frame_validated = TRUE; // exits loop
-
-                } else {
+                    printf("BCC2 valid.\n");
+                    int expectedNumber = (c == I_FRAME_NR_0) ? 1 : 0;
+                    if (sendSupervisionFrameRx(expectedNumber, 0) < 0) {
+                        perror("Failed to send RR frame");
+                        return -1;
+                    }
+                    i_frame_validated = TRUE;
+                }
+                else
+                {
                     printf("BCC2 is invalid. Discarding information.\n");
                     state = STATE_0;
                     index = 0;
-                    i_frame_received = FALSE; 
+                    i_frame_received = FALSE;
                 }
-
             }
         }
     }
-
-
-    return (index -1); // return payload size 
+    return (index - 1); // return payload size
 }
 
 ////////////////////////////////////////////////
@@ -491,21 +688,4 @@ int llCloseRx()
     // TODO: Implement this function
 
     return 0;
-}
-
-
-int sendSupervisionFrameRx(int expectedNumber, int status) { // status indicates if its a RR or a REJ - 0 -> RR, 1 -> REJ 
-    unsigned char s_frame[5];
-    
-    s_frame[0] = FLAG;
-    s_frame[1] = A_RX;
-    if (!status) {
-        s_frame[2] = (expectedNumber) ? RR1 : RR0;
-    } else {
-        s_frame[2] = (expectedNumber) ? REJ1 : REJ0;
-    }
-    s_frame[3] = s_frame[1] ^ s_frame[2];
-    
-    s_frame[4] = FLAG;
-    return writeBytesSerialPort(s_frame,5);
 }
