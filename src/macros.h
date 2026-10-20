@@ -2,31 +2,40 @@
 #define MACROS_H
 
 #define N_TRIES 3
-#define TIMEOUT 4
+#define TIMEOUT 3
 
 // MISC
 #define _POSIX_SOURCE 1 // POSIX compliant source
 #define SET_FRAME_SIZE 5
 #define UA_FRAME_SIZE 5
 
-// Connection establishment arrays
+// Synchronisation
 #define FLAG 0x7E
+
+// Address field
 #define A_TX 0x03
 #define A_RX 0x01
+
+// Supervision frames
 #define SET 0x03
 #define UA 0x07
+
+// Information frames
+#define I_FRAME_NR_0 0x00
+#define I_FRAME_NR_1 0x80
+
+// Receiver Ready
+#define RR_0  0xAA
+#define RR_1  0xAB
+
+// Reject
+#define REJ_0 0x54
+#define REJ_1 0x55
+
+// Connection termination
+#define DISC 0x0B
+
+// Error detection
 #define BCC1(a, c) ((a) ^ (c))
 
-
-// Supervision frame
-#define RR0 0XAA
-#define RR1 0XAB
-#define REJ0 0x54
-#define REJ1 0x55
-// Max packet Size 256 bytes
-#define MAX_PACKET_SIZE 256
-
-// codes
-#define REJ 0
-#define RR 1
-#endif // MACROS_H
+#endif //MACROS_H

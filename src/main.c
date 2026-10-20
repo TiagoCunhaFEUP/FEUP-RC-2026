@@ -10,7 +10,6 @@
 #include "application_layer.h"
 #include "macros.h"
 
-
 // Arguments:
 //   $1: /dev/ttySxx or /tmp/ttySxx
 //   $2: baud rate
