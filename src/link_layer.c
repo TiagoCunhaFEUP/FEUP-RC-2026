@@ -4,7 +4,6 @@
 
 #include "link_layer.h"
 #include "serial_port.h"
-#include "macros.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -14,8 +13,6 @@
 
 int alarmEnabled = FALSE;
 int alarmCount = 0;
-unsigned char current_frame = 0; // USED TO count what frame I am (0/1 (?))
-unsigned char frame_received;
 
 int sequenceNumber = 0;
 

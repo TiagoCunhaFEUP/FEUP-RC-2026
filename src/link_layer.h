@@ -79,6 +79,6 @@ int llCloseRx();
  *
  * 
  */
-int sendSupervisionFrameRx(unsigned char *expectedNumber, int status);
+int sendSupervisionFrameRx(int expectedNumber, int status);
 
 #endif // LINK_LAYER_H
