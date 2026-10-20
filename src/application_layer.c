@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 
+int end_packet_received = FALSE;
+unsigned char packet[MAX_PAYLOAD_SIZE];
+
 void applicationLayer(const char *serialPort, const char *role, int baudRate,
                       int nTries, int timeout, const char *filename)
 {
@@ -33,9 +36,33 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
     }
     else if (strcmp(role, "rx") == 0)
     {
-        if (llOpenRx(llParameters) < 0)
-            return;;
+        if (llOpenRx(llParameters) < 0) 
+            return;
+    
+            // conection OK
 
+        while (!end_packet_received) { 
+            
+            int chars_read = llReceive(packet); 
+            
+            if ( chars_read < 0) {
+                printf("Application_layer: Something went wrong with I frame payload.\n");
+                return;
+            }
+
+            
+        }
+    }
+    else
+    {
+        printf("Invalid role: %s. Must be 'tx' or 'rx'.\n", role);
+        return;
+    }
+}
+
+
+
+/* USADO PARA TESTE
         unsigned char finalData[MAX_PAYLOAD_SIZE];
 
         int receivedSize = llReceive(finalData);
@@ -48,11 +75,15 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
 
         printf("Received %d bytes of data.\n", receivedSize);
         for (int i = 0; i < receivedSize; i++)
-            printf("%02x\n", finalData[i]);
-    }
-    else
-    {
-        printf("Invalid role: %s. Must be 'tx' or 'rx'.\n", role);
-        return;
-    }
-}
+            printf("%02x\n", finalData[i]); */
+
+
+            /*
+            if packet==control packet (START)  
+                » extract name and size of the file to be received 
+                » create file for writing/appending 
+            » else if packet== data packet 
+                » parse packet and extract fragment of data 
+                » write/append data segment in disk file 
+            » Invoke llclose
+            */

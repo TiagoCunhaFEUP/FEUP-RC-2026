@@ -38,4 +38,10 @@
 // Error detection
 #define BCC1(a, c) ((a) ^ (c))
 
+
+// Packet Identification
+#define START 1
+#define DATA 2
+#define END 3
+
 #endif //MACROS_H
