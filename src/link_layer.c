@@ -16,33 +16,6 @@ int alarmCount = 0;
 
 int sequenceNumber = 0;
 
-enum s_state_machine
-{
-    OTHER,
-    FLAG_RCVD,
-    A_RCVD,
-    C_RCVD,
-    BCC_RCVD
-};
-
-enum i_state_machine
-{
-    i_OTHER,
-    i_FLAG_RCVD,
-    i_A_RCVD,
-    i_C_RCVD,
-    i_BCC_RCVD
-};
-
-enum I_frame_state_machine
-{
-    STATE_0,
-    STATE_1,
-    STATE_2,
-    STATE_3,
-    STATE_4
-};
-
 int expectedNumber = 0; // used in response frames
 
 void alarmHandler(int signal)
@@ -50,6 +23,91 @@ void alarmHandler(int signal)
     alarmEnabled = FALSE;
     alarmCount++;
     printf("Alarm #%d received\n", alarmCount);
+}
+
+static void buildFrame(
+    unsigned char *frame,
+    unsigned char address,
+    unsigned char control
+)
+{
+    frame[0] = FLAG;
+    frame[1] = address;
+    frame[2] = control;
+    frame[3] = BCC1(address, control);
+    frame[4] = FLAG;
+}
+
+static int sendFrame(const unsigned char *frame, int frameSize)
+{
+    int bytes = writeBytesSerialPort(frame, frameSize);
+
+    if (bytes < 0)
+    {
+        perror("writeBytesSerialPort");
+        return -1;
+    }
+
+    if (bytes != frameSize)
+    {
+        fprintf(stderr, "Frame was not completely sent.\n");
+        return -1;
+    }
+
+    printf("Frame written to serial port\n");
+
+    return 0;
+}
+
+int processControlFrameByte(
+    enum state_machine *state,
+    unsigned char byte,
+    unsigned char expectedAddress,
+    unsigned char expectedControl)
+{
+    switch (*state)
+    {
+    case OTHER:
+        if (byte == FLAG)
+            *state = FLAG_RCVD;
+        break;
+
+    case FLAG_RCVD:
+        if (byte == expectedAddress)
+            *state = A_RCVD;
+        else if (byte != FLAG)
+            *state = OTHER;
+        break;
+
+    case A_RCVD:
+        if (byte == expectedControl)
+            *state = C_RCVD;
+        else if (byte == FLAG)
+            *state = FLAG_RCVD;
+        else
+            *state = OTHER;
+        break;
+
+    case C_RCVD:
+        if (byte == BCC1(expectedAddress, expectedControl))
+            *state = BCC_RCVD;
+        else if (byte == FLAG)
+            *state = FLAG_RCVD;
+        else
+            *state = OTHER;
+        break;
+
+    case BCC_RCVD:
+        if (byte == FLAG)
+        {
+            *state = OTHER;
+            return TRUE;
+        }
+        *state = OTHER;
+        break;
+    }
+
+    return FALSE;
 }
 
 int sendSupervisionFrameRx(int expectedNumber, int status)
@@ -102,42 +160,26 @@ int llOpenTx(LinkLayer llParameters)
     printf("Alarm configured\n");
 
     // Send SET frame
-    unsigned char set_frame[SET_FRAME_SIZE];
+    unsigned char set_frame[FRAME_SIZE];
 
-    set_frame[0] = FLAG;
-    set_frame[1] = A_TX;
-    set_frame[2] = SET;
-    set_frame[3] = BCC1(A_TX, SET);
-    set_frame[4] = FLAG;
+    buildFrame(set_frame, A_TX, SET);
 
     int frame_received = FALSE;
 
     while (!frame_received && alarmCount < N_TRIES)
     {
-        int bytes = writeBytesSerialPort(set_frame, SET_FRAME_SIZE);
-
-        if (bytes < 0)
+        if (sendFrame(set_frame, FRAME_SIZE) < 0)
         {
-            perror("writeBytesSerialPort");
             closeSerialPort();
             return -1;
         }
-
-        if (bytes != SET_FRAME_SIZE)
-        {
-            printf("SET frame was not completely sent.\n");
-            closeSerialPort();
-            return -1;
-        }
-
-        printf("%d bytes written to serial port\n", bytes);
 
         // Start 3-second alarm
         alarm(TIMEOUT);
         alarmEnabled = TRUE;
 
         // Receive UA frame
-        enum s_state_machine state = OTHER;
+        enum state_machine state = OTHER;
 
         while (!frame_received && alarmEnabled)
         {
@@ -159,45 +201,8 @@ int llOpenTx(LinkLayer llParameters)
 
             printf("Byte received: 0x%02X\n", byte);
 
-            switch (state)
-            {
-            case OTHER:
-                if (byte == FLAG)
-                    state = FLAG_RCVD;
-                break;
-
-            case FLAG_RCVD:
-                if (byte == A_TX)
-                    state = A_RCVD;
-                else if (byte != FLAG)
-                    state = OTHER;
-                break;
-
-            case A_RCVD:
-                if (byte == UA)
-                    state = C_RCVD;
-                else if (byte == FLAG)
-                    state = FLAG_RCVD;
-                else
-                    state = OTHER;
-                break;
-
-            case C_RCVD:
-                if (byte == BCC1(A_TX, UA))
-                    state = BCC_RCVD;
-                else if (byte == FLAG)
-                    state = FLAG_RCVD;
-                else
-                    state = OTHER;
-                break;
-
-            case BCC_RCVD:
-                if (byte == FLAG)
-                    frame_received = TRUE;
-                else
-                    state = OTHER;
-                break;
-            }
+            if (processControlFrameByte(&state, byte, A_TX, UA))
+                frame_received = TRUE;
         }
 
         alarm(0);
@@ -233,7 +238,7 @@ int llOpenRx(LinkLayer llParameters)
     printf("\nSerial port %s opened\n", llParameters.serialPort);
 
     // Receive SET frame
-    enum i_state_machine state = OTHER;
+    enum state_machine state = OTHER;
     int frame_received = FALSE;
 
     while (!frame_received)
@@ -256,75 +261,22 @@ int llOpenRx(LinkLayer llParameters)
 
         printf("Byte received: 0x%02X\n", byte);
 
-        switch (state)
-        {
-        case OTHER:
-            if (byte == FLAG)
-                state = FLAG_RCVD;
-            break;
-
-        case FLAG_RCVD:
-            if (byte == A_TX)
-                state = A_RCVD;
-            else if (byte != FLAG)
-                state = OTHER;
-            break;
-
-        case A_RCVD:
-            if (byte == SET)
-                state = C_RCVD;
-            else if (byte == FLAG)
-                state = FLAG_RCVD;
-            else
-                state = OTHER;
-            break;
-
-        case C_RCVD:
-            if (byte == BCC1(A_TX, SET))
-                state = BCC_RCVD;
-            else if (byte == FLAG)
-                state = FLAG_RCVD;
-            else
-                state = OTHER;
-            break;
-
-        case BCC_RCVD:
-            if (byte == FLAG)
-                frame_received = TRUE;
-            else
-                state = OTHER;
-            break;
-        }
+        if (processControlFrameByte(&state, byte, A_TX, SET))
+            frame_received = TRUE;
     }
 
     printf("SET frame correctly received.\n");
 
     // Send UA frame
-    unsigned char ua_frame[UA_FRAME_SIZE];
+    unsigned char ua_frame[FRAME_SIZE];
 
-    ua_frame[0] = FLAG;
-    ua_frame[1] = A_TX;
-    ua_frame[2] = UA;
-    ua_frame[3] = BCC1(A_TX, UA);
-    ua_frame[4] = FLAG;
+    buildFrame(ua_frame, A_TX, UA);
 
-    int bytes = writeBytesSerialPort(ua_frame, UA_FRAME_SIZE);
-
-    if (bytes < 0)
+    if (sendFrame(ua_frame,FRAME_SIZE) < 0)
     {
-        perror("writeBytesSerialPort");
         closeSerialPort();
         return -1;
     }
-
-    if (bytes != UA_FRAME_SIZE)
-    {
-        printf("UA frame was not completely sent.\n");
-        closeSerialPort();
-        return -1;
-    }
-
-    printf("%d bytes written to serial port\n", bytes);
 
     return 0;
 }
@@ -402,28 +354,15 @@ int llSend(const unsigned char* buf, int bufSize)
 
     while (!frameAccepted && alarmCount < N_TRIES)
     {
-        int bytesWritten = writeBytesSerialPort(stuffedIFrame, stuffedIndex);
-
-        if (bytesWritten < 0)
+        if (sendFrame(stuffedIFrame, stuffedIndex) < 0)
         {
-            perror("writeBytesSerialPort");
             free(i_frame);
             free(stuffedIFrame);
             return -1;
         }
-
-        if (bytesWritten != stuffedIndex)
-        {
-            fprintf(stderr, "I-frame was not completely sent.\n");
-            free(i_frame);
-            free(stuffedIFrame);
-            return -1;
-        }
-
-        printf("%d i-frame bytes written to serial port\n", bytesWritten);
 
         // Acknowledgement
-        enum i_state_machine state = i_OTHER;
+        enum state_machine state = OTHER;
         unsigned char controlByte = 0;
 
         acknowledgementReceived = FALSE;
@@ -451,53 +390,53 @@ int llSend(const unsigned char* buf, int bufSize)
 
             switch (state)
             {
-            case i_OTHER:
+            case OTHER:
                 if (byte == FLAG)
-                    state = i_FLAG_RCVD;
+                    state = FLAG_RCVD;
                 break;
 
-            case i_FLAG_RCVD:
+            case FLAG_RCVD:
                 if (byte == A_TX)
-                    state = i_A_RCVD;
+                    state = A_RCVD;
                 else if (byte != FLAG)
-                    state = i_OTHER;
+                    state = OTHER;
                 break;
 
-            case i_A_RCVD:
+            case A_RCVD:
                 if (byte == RR_0 || byte == RR_1 ||
                     byte == REJ_0 || byte == REJ_1)
                 {
                     controlByte = byte;
-                    state = i_C_RCVD;
+                    state = C_RCVD;
                 }
-                else state = i_OTHER;
+                else state = OTHER;
                 break;
 
-            case i_C_RCVD:
+            case C_RCVD:
                 if (byte == BCC1(A_TX, controlByte))
                 {
-                    state = i_BCC_RCVD;
+                    state = BCC_RCVD;
                 }
-                else state = i_OTHER;
+                else state = OTHER;
                 break;
 
-            case i_BCC_RCVD:
+            case BCC_RCVD:
                 if (byte == FLAG)
                 {
                     acknowledgementReceived = TRUE;
                     if (controlByte == (sequenceNumber == 0 ? RR_1 : RR_0))
                         frameAccepted = TRUE;
                 }
-                else state = i_OTHER;
+                else state = OTHER;
                 break;
             }
         }
 
+        alarm(0);
+        alarmEnabled = FALSE;
+
         if (frameAccepted)
         {
-            alarm(0);
-            alarmEnabled = FALSE;
-
             sequenceNumber = 1 - sequenceNumber;
             free(i_frame);
             free(stuffedIFrame);
@@ -527,7 +466,7 @@ int llReceive(unsigned char* packet)
     int i_frame_received = FALSE;
     int i_frame_validated = FALSE;
 
-    enum I_frame_state_machine state = STATE_0;
+    enum state_machine state = OTHER;
 
     while (!i_frame_validated)
     {
@@ -548,35 +487,35 @@ int llReceive(unsigned char* packet)
 
             switch (state)
             {
-            case STATE_0:
+            case OTHER:
                 if (byte == FLAG)
                 {
-                    state = STATE_1;
+                    state = FLAG_RCVD;
                 }
                 break;
-            case STATE_1:
+            case FLAG_RCVD:
                 if (byte != FLAG)
                 {
                     a = byte;
-                    state = STATE_2;
+                    state = A_RCVD;
                 }
                 break;
-            case STATE_2:
+            case A_RCVD:
                 c = byte;
-                state = STATE_3;
+                state = C_RCVD;
                 break;
-            case STATE_3:
+            case C_RCVD:
                 bcc1 = byte;
                 if (a == A_TX && (c == I_FRAME_NR_0 || c == I_FRAME_NR_1) && bcc1 == BCC1(a, c))
                 {
-                    state = STATE_4;
+                    state = BCC_RCVD;
                 }
                 else
                 {
-                    state = STATE_0;
+                    state = OTHER;
                 }
                 break;
-            case STATE_4:
+            case BCC_RCVD:
                 if (byte == FLAG)
                 {
                     i_frame_received = TRUE;
@@ -625,7 +564,8 @@ int llReceive(unsigned char* packet)
                         {
                             printf("Invalid byte stuffing.\n");
                             index = 0;
-                            state = STATE_0;
+                            state = OTHER;
+                            i_frame_received = FALSE;
                         }
                     }
                     else packet[index++] = byte; // in case byte received is not a FLAG or 7D
@@ -638,7 +578,7 @@ int llReceive(unsigned char* packet)
         {
             //printf("I Frame has no payload or BCC2. Invalid.\n");
             index = 0;
-            state = STATE_0;
+            state = OTHER;
             i_frame_received = FALSE;
         }
         else
@@ -653,17 +593,46 @@ int llReceive(unsigned char* packet)
                 }
                 if (bcc2_calculated == bcc2_received) {
                     printf("BCC2 valid.\n");
-                    int expectedNumber = (c == I_FRAME_NR_0) ? 1 : 0;
-                    if (sendSupervisionFrameRx(expectedNumber, 0) < 0) {
-                        perror("Failed to send RR frame");
-                        return -1;
+
+                    int receivedNumber = (c == I_FRAME_NR_0) ? 0 : 1;
+
+                    if (receivedNumber == expectedNumber) {
+                        // New I-frame: acknowledge the next expected frame.
+                        int nextNumber = 1 - expectedNumber;
+
+                        if (sendSupervisionFrameRx(nextNumber, 0) < 0) {
+                            perror("Failed to send RR frame");
+                            return -1;
+                        }
+
+                        expectedNumber = nextNumber;
+                        i_frame_validated = TRUE;
                     }
-                    i_frame_validated = TRUE;
+                    else {
+                        // Duplicate I-frame: acknowledge the frame still expected.
+                        printf("Duplicate I-frame. Discarding information.\n");
+
+                        if (sendSupervisionFrameRx(expectedNumber, 0) < 0) {
+                            perror("Failed to send RR frame");
+                            return -1;
+                        }
+
+                        index = 0;
+                        state = OTHER;
+                        i_frame_received = FALSE;
+                    }
                 }
                 else
                 {
-                    printf("BCC2 is invalid. Discarding information.\n");
-                    state = STATE_0;
+                    printf("BCC2 is invalid. Sending REJ.\n");
+
+                    if (sendSupervisionFrameRx(expectedNumber, 1) < 0)
+                    {
+                        perror("Failed to send REJ frame");
+                        return -1;
+                    }
+
+                    state = OTHER;
                     index = 0;
                     i_frame_received = FALSE;
                 }
@@ -678,14 +647,205 @@ int llReceive(unsigned char* packet)
 ////////////////////////////////////////////////
 int llCloseTx()
 {
-    // TODO: Implement this function
+    alarmCount = 0;
 
-    return 0;
+    // Build DISC frame
+    unsigned char disc_frame[FRAME_SIZE];
+
+    buildFrame(disc_frame, A_TX, DISC);
+
+    int frame_received = FALSE;
+
+    while (!frame_received && alarmCount < N_TRIES)
+    {
+        if (sendFrame(disc_frame, FRAME_SIZE) < 0)
+        {
+            closeSerialPort();
+            return -1;
+        }
+
+        // Start 3-second alarm
+        alarm(TIMEOUT);
+        alarmEnabled = TRUE;
+
+        enum state_machine state = OTHER;
+
+        while (!frame_received && alarmEnabled)
+        {
+            // Read one byte from serial port.
+            // Check how many bytes were actually read by reading the return value.
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
+
+            if (bytes < 0)
+            {
+                perror("readByteSerialPort");
+                if (closeSerialPort() < 0)
+                    perror("closeSerialPort");
+                return -1;
+            }
+
+            if (bytes == 0)
+                continue;
+
+            if (processControlFrameByte(&state, byte, A_RX, DISC))
+                frame_received = TRUE;
+        }
+
+        alarm(0);
+        alarmEnabled = FALSE;
+    }
+
+    if (frame_received)
+    {
+        printf("DISC frame received.\n");
+
+        // Send UA frame
+        unsigned char ua_frame[FRAME_SIZE];
+
+        buildFrame(ua_frame, A_RX, UA);
+
+        if (sendFrame(ua_frame, FRAME_SIZE) < 0)
+        {
+            closeSerialPort();
+            return -1;
+        }
+
+        printf("Closing serial port\n");
+
+        if (closeSerialPort() < 0)
+        {
+            perror("closeSerialPort");
+            return -1;
+        }
+
+        return 0;
+    }
+
+    printf("Timeout waiting for DISC response.\n");
+
+    // Close serial port
+    if (closeSerialPort() < 0)
+    {
+        perror("closeSerialPort");
+        return -1;
+    }
+
+    return -1;
 }
 
 int llCloseRx()
 {
-    // TODO: Implement this function
+    alarmCount = 0;
 
-    return 0;
+    enum state_machine state = OTHER;
+    int frame_received = FALSE;
+
+    while (!frame_received)
+    {
+        // Read one byte from serial port.
+        // Check how many bytes were actually read by reading the return value.
+        unsigned char byte;
+        int bytes = readByteSerialPort(&byte);
+
+        if (bytes < 0)
+        {
+            perror("readByteSerialPort");
+            if (closeSerialPort() < 0)
+                perror("closeSerialPort");
+            return -1;
+        }
+
+        if (bytes == 0)
+            continue;
+
+        if (processControlFrameByte(&state, byte, A_TX, DISC))
+            frame_received = TRUE;
+    }
+
+    printf("DISC frame received.\n");
+
+    alarmCount = 0;
+
+    // Send DISC frame
+    unsigned char disc_frame[FRAME_SIZE];
+
+    buildFrame(disc_frame, A_RX, DISC);
+
+    alarm(0);
+    frame_received = FALSE;
+
+    while (!frame_received && alarmCount < N_TRIES)
+    {
+        int bytes = writeBytesSerialPort(disc_frame, FRAME_SIZE);
+
+        if (bytes < 0)
+        {
+            perror("writeBytesSerialPort");
+            closeSerialPort();
+            return -1;
+        }
+
+        if (bytes != FRAME_SIZE)
+        {
+            fprintf(stderr, "DISC frame was not completely sent.\n");
+            closeSerialPort();
+            return -1;
+        }
+
+        printf("DISC frame sent successfully.\n");
+
+        // Start 3-second alarm
+        alarm(TIMEOUT);
+        alarmEnabled = TRUE;
+
+        enum state_machine state = OTHER;
+
+        while (!frame_received && alarmEnabled)
+        {
+            // Read one byte from serial port.
+            // Check how many bytes were actually read by reading the return value.
+            unsigned char byte;
+            int bytes = readByteSerialPort(&byte);
+
+            if (bytes < 0)
+            {
+                perror("readByteSerialPort");
+                if (closeSerialPort() < 0)
+                    perror("closeSerialPort");
+                return -1;
+            }
+
+            if (bytes == 0)
+                continue;
+
+            if (processControlFrameByte(&state, byte, A_RX, UA))
+                frame_received = TRUE;
+        }
+
+        alarm(0);
+        alarmEnabled = FALSE;
+    }
+
+    if (frame_received)
+    {
+        printf("UA frame received.\n");
+        printf("Closing serial port.\n");
+
+        if (closeSerialPort() < 0)
+        {
+            perror("closeSerialPort");
+            return -1;
+        }
+
+        return 0;
+    }
+
+    if (closeSerialPort() < 0)
+    {
+        perror("closeSerialPort");
+        return -1;
+    }
+
+    return -1;
 }

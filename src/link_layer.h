@@ -14,6 +14,15 @@ typedef struct
     int timeout;          // Retransmission timeout value in seconds
 } LinkLayer;
 
+enum state_machine
+{
+    OTHER,
+    FLAG_RCVD,
+    A_RCVD,
+    C_RCVD,
+    BCC_RCVD
+};
+
 // Size of maximum acceptable payload.
 // Maximum number of bytes that application layer should send to link layer.
 #define MAX_PAYLOAD_SIZE 1000
@@ -72,5 +81,13 @@ int llCloseTx();
  * @return 0 on success or -1 on error.
  */
 int llCloseRx();
+
+int processControlFrameByte(
+    enum state_machine *state,
+    unsigned char byte,
+    unsigned char expectedAddress,
+    unsigned char expectedControl);
+
+int sendSupervisionFrameRx(int expectedNumber, int status);
 
 #endif // LINK_LAYER_H
