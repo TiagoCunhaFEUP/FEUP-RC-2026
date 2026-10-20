@@ -40,8 +40,8 @@
 
 
 // Packet Identification
-#define START 1
-#define DATA 2
-#define END 3
+#define START 0x01
+#define DATA 0x02
+#define END 0x03
 
 #endif //MACROS_H

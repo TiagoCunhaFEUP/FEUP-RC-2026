@@ -53,13 +53,13 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
 
             switch (packet[0]) {
                 case START:
-                    
+                    printf("START packet received.\n");
                     break;
                 case DATA:
-
+                    printf("DATA packet received.\n");
                     break;
                 case END:
-
+                    printf("END packet received.\n");
                     break;
                 default:
                     printf("Application layer: array is not a known packet.\n");
