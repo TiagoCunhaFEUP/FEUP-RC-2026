@@ -10,7 +10,36 @@
 #include "macros.h"
 
 int end_packet_received = FALSE;
+// FILE *output_file;
 unsigned char packet[MAX_PAYLOAD_SIZE];
+
+void parse_start_packet(const unsigned char *packet, int packet_size) {
+    // PRIMEIRO BYTE -> IDENTIFICA O PACOTE
+    // SEGUNDO BYTE -> IDENTIFICA O TIPO DE PARÂMETRO
+    // TERCEIRO BYTE -> COMPRIMENTO DO CAMPO 4
+    // QUARTO BYTE -> CAMPO 4
+    // REPETE
+    unsigned char type = packet[1]; // T
+    unsigned char length = packet[2]; // L
+    
+    if (!length) { // size
+        
+    } else { // name
+
+    }
+}
+
+void parse_data_packet(const unsigned char *packet, int packet_size) {
+    // PRIMEIRO BYTE -> IDENTIFICA O PACOTE
+    // SEGUNDO E TERCEIRO BYTE -> TAMANHO DO PAYLOAD EM BYTES
+    // RESTANTES -> PAYLOAD
+
+}
+
+void parse_end_packet(const unsigned char *packet, int packet_size) {
+    
+}
+
 
 void applicationLayer(const char *serialPort, const char *role, int baudRate,
                       int nTries, int timeout, const char *filename)
@@ -54,12 +83,15 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
             switch (packet[0]) {
                 case START:
                     printf("START packet received.\n");
+                    parse_start_packet(packet, chars_read);
                     break;
                 case DATA:
                     printf("DATA packet received.\n");
+                    parse_data_packet(packet, chars_read);
                     break;
                 case END:
                     printf("END packet received.\n");
+                    parse_end_packet(packet, chars_read);
                     break;
                 default:
                     printf("Application layer: array is not a known packet.\n");
