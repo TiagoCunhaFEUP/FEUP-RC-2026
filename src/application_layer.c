@@ -7,14 +7,16 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 #include "macros.h"
 
 int end_packet_received = FALSE;
 FILE *output_file;
 __uint64_t file_size;
 unsigned char packet[MAX_PAYLOAD_SIZE];
+char file_name[256];
 
-void parse_start_packet(const unsigned char *packet, int packet_size) {
+int parse_start_packet(const unsigned char *packet, int packet_size) {
     // PRIMEIRO BYTE -> IDENTIFICA O PACOTE
     // SEGUNDO BYTE -> IDENTIFICA O TIPO DE PARÂMETRO
     // TERCEIRO BYTE -> COMPRIMENTO DO CAMPO 4
@@ -22,47 +24,101 @@ void parse_start_packet(const unsigned char *packet, int packet_size) {
     // REPETE
 
     if (packet == NULL || packet_size < 3) {
-        return;
+        return -1;
     }
+    int index = 1; // Ignore C
 
-    unsigned char type = packet[1]; // T
-    unsigned char length = packet[2]; // L
-    
+    int received_size = FALSE;
+    int received_name = FALSE;
 
-    if (length > packet_size - 3) {
-        printf("Invalid START packet.\n");
-        return;
-    }
+    uint64_t parsed_size = 0;
+    char parsed_name[256];     
 
-    if (type == 0) { // size
+    while (index < packet_size) {
+
+        if (packet_size - index < 2) {
+            printf("Application Layer: Invalid TLV header.\n");
+            return -1;
+        }
         
-        file_size = 0
-        for (unsigned char i = 0; i < length; i++) {
-            file_size = file_size << 8 | packet[3 + i]; 
-        }
-    } else if (type == 1) { // name
-        char file_name[length + 1];
-        for (unsigned char i = 0; i < length; i++) {
-            file_name[i] = packet[3+i];
-        }
-        file_name[length] = '\0';
+        unsigned char type = packet[index++]; // T
+        unsigned char length = packet[index++]; // L
 
-        output_file = fopen(file_name, "w");
-
-        if (output_file == NULL) {
-            printf("The file is not opened.\n");
+         if (length > packet_size - index) {
+            printf("Application Layer: Invalid START packet.\n");
+            return -1;
         }
+
+        if (type == 0) { // size
+            
+            if (received_size || length == 0 || length > 8) {
+                printf("Invalid file size length.\n");
+                return -1;
+            }
+
+            parsed_size = 0;
+
+            
+            for (unsigned char i = 0; i < length; i++) {
+                parsed_size = parsed_size << 8 | packet[index + i];
+            }
+            received_size = TRUE;
+        
+        } else if (type == 1) { // name
+            
+            if (received_name || length == 0) {
+                printf("Application Layer: Invalid file name.\n");
+                return -1;
+            }
+
+           /* if (memchr(packet + index, '\0', length) != NULL) {
+                printf("Application Layer: Invalid file name.\n");
+                return -1;
+            } */
+
+            for (int i = 0; i < length; i++) {
+                parsed_name[i] = packet[index + i];
+            }
+            parsed_name[length] = '\0';
+            received_name = TRUE;
+
+        } else {
+            printf("Application Layer: Unknown TLV type.\n");
+            return -1;
+        }
+        index += length;
+        
     }
+
+    if (!received_size || !received_name) {
+        printf("Application Layer: Missing START parameters.\n");
+        return -1;
+    }
+
+    if (output_file != NULL) {
+        printf("Application Layer: Output file already open.\n");
+        return -1;
+    }
+
+    output_file = fopen(parsed_name, "wb");
+    if (output_file == NULL) {
+        printf("The file is not opened.\n");
+        return -1;
+    }
+
+    file_size = parsed_size;
+    strcpy(file_name, parsed_name);
+    return 0;
 }
 
-void parse_data_packet(const unsigned char *packet, int packet_size) {
+int parse_data_packet(const unsigned char *packet, int packet_size) {
     // PRIMEIRO BYTE -> IDENTIFICA O PACOTE
     // SEGUNDO E TERCEIRO BYTE -> TAMANHO DO PAYLOAD EM BYTES
     // RESTANTES -> PAYLOAD
 
 }
 
-void parse_end_packet(const unsigned char *packet, int packet_size) {
+int parse_end_packet(const unsigned char *packet, int packet_size) {
     
 }
 
