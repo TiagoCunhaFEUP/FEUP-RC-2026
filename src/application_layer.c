@@ -140,6 +140,105 @@ int parse_data_packet(const unsigned char *packet, int packet_size, FILE* output
 
 int parse_end_packet(const unsigned char *packet, int packet_size) {
     
+    if (packet == NULL || packet_size < 3) {
+        return -1;
+    }
+    int index = 1; // Ignore C
+
+    int received_size = FALSE;
+    int received_name = FALSE;
+
+    uint64_t parsed_size = 0;
+    char parsed_name[256];     
+
+    while (index < packet_size) {
+
+        if (packet_size - index < 2) {
+            printf("Application Layer: Invalid TLV header.\n");
+            return -1;
+        }
+        
+        unsigned char type = packet[index++]; // T
+        unsigned char length = packet[index++]; // L
+
+         if (length > packet_size - index) {
+            printf("Application Layer: Invalid START packet.\n");
+            return -1;
+        }
+
+        if (type == 0) { // size
+            
+            if (received_size || length == 0 || length > 8) {
+                printf("Invalid file size length.\n");
+                return -1;
+            }
+
+            parsed_size = 0;
+
+            
+            for (unsigned char i = 0; i < length; i++) {
+                parsed_size = parsed_size << 8 | packet[index + i];
+            }
+            received_size = TRUE;
+        
+        } else if (type == 1) { // name
+            
+            if (received_name || length == 0) {
+                printf("Application Layer: Invalid file name.\n");
+                return -1;
+            }
+
+           /* if (memchr(packet + index, '\0', length) != NULL) {
+                printf("Application Layer: Invalid file name.\n");
+                return -1;
+            } */
+
+            for (int i = 0; i < length; i++) {
+                parsed_name[i] = packet[index + i];
+            }
+            parsed_name[length] = '\0';
+            received_name = TRUE;
+
+        } else {
+            printf("Application Layer: Unknown TLV type.\n");
+            return -1;
+        }
+        index += length;
+        
+    }
+
+    if (!received_size || !received_name) {
+        printf("Application Layer: Missing END parameters.\n");
+        return -1;
+    }
+
+    
+    if (output_file == NULL) {
+        printf("Application Layer: No output file is open.\n");
+        return -1;
+    }
+
+/*    file_size = parsed_size;
+    strcpy(file_name, parsed_name);
+*/  
+    if (file_size != parsed_size || strcmp(file_name, parsed_name) != 0) {
+        
+        printf("Application Layer: END does not match START.\n");
+        return -1;
+
+    }
+    
+    if (fclose(output_file) != 0) {
+        output_file = NULL;
+        perror("Application Layer: fclose");
+        return -1;
+    }
+
+    output_file = NULL;
+    end_packet_received = TRUE;
+
+return 0;
+
 }
 
 
