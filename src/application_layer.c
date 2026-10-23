@@ -111,11 +111,31 @@ int parse_start_packet(const unsigned char *packet, int packet_size) {
     return 0;
 }
 
-int parse_data_packet(const unsigned char *packet, int packet_size) {
+int parse_data_packet(const unsigned char *packet, int packet_size, FILE* output_file) {
     // PRIMEIRO BYTE -> IDENTIFICA O PACOTE
     // SEGUNDO E TERCEIRO BYTE -> TAMANHO DO PAYLOAD EM BYTES
     // RESTANTES -> PAYLOAD
+    if (packet == NULL || packet_size < 3) {
+        return -1;
+    }
+    int index = 1;
+    unsigned char l2 = packet[index++];
+    unsigned char l1 = packet[index++];
 
+    int data_size_parsed = 256 * l2 + l1; 
+
+    if (data_size_parsed != packet_size - 3) {
+        
+        printf("Application Layer: Invalid DATA packet.\n");
+        return -1;
+    
+    }
+
+    if (data_size_parsed <= 0) {printf("No data");return -1;}
+    
+    fwrite(packet + 3,1,data_size_parsed, output_file);
+
+    return 0;
 }
 
 int parse_end_packet(const unsigned char *packet, int packet_size) {
@@ -169,7 +189,7 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                     break;
                 case DATA:
                     printf("DATA packet received.\n");
-                    parse_data_packet(packet, chars_read);
+                    parse_data_packet(packet, chars_read, output_file);
                     break;
                 case END:
                     printf("END packet received.\n");
