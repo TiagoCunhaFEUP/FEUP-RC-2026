@@ -133,8 +133,20 @@ int parse_data_packet(const unsigned char *packet, int packet_size, FILE* output
 
     if (data_size_parsed <= 0) {printf("No data");return -1;}
     
-    fwrite(packet + 3,1,data_size_parsed, output_file);
+    if (output_file != NULL) {
 
+        if (fwrite(packet + 3,1,data_size_parsed, output_file) < data_size_parsed) {
+            
+            // bytes written to output file are less than data size
+            
+            printf("Application Layer: Error during file writing.\n");
+            return -1;
+
+        }
+
+    }
+    
+    
     return 0;
 }
 
@@ -162,7 +174,7 @@ int parse_end_packet(const unsigned char *packet, int packet_size) {
         unsigned char length = packet[index++]; // L
 
          if (length > packet_size - index) {
-            printf("Application Layer: Invalid START packet.\n");
+            printf("Application Layer: Invalid END packet.\n");
             return -1;
         }
 
