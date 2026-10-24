@@ -70,11 +70,13 @@ int parse_start_packet(const unsigned char *packet, int packet_size) {
                 printf("Application Layer: Invalid file name.\n");
                 return -1;
             }
+            
+            // verificar se o nome do ficheiro não contém nenhum '\0'
 
-           /* if (memchr(packet + index, '\0', length) != NULL) {
+            if (memchr(packet + index, '\0', length) != NULL) {
                 printf("Application Layer: Invalid file name.\n");
                 return -1;
-            } */
+            } 
 
             for (int i = 0; i < length; i++) {
                 parsed_name[i] = packet[index + i];
@@ -200,10 +202,12 @@ int parse_end_packet(const unsigned char *packet, int packet_size) {
                 return -1;
             }
 
-           /* if (memchr(packet + index, '\0', length) != NULL) {
+           // verificar se o nome do ficheiro não contém nenhum '\0'
+
+            if (memchr(packet + index, '\0', length) != NULL) {
                 printf("Application Layer: Invalid file name.\n");
                 return -1;
-            } */
+            } 
 
             for (int i = 0; i < length; i++) {
                 parsed_name[i] = packet[index + i];
@@ -230,9 +234,7 @@ int parse_end_packet(const unsigned char *packet, int packet_size) {
         return -1;
     }
 
-/*    file_size = parsed_size;
-    strcpy(file_name, parsed_name);
-*/  
+
     if (file_size != parsed_size || strcmp(file_name, parsed_name) != 0) {
         
         printf("Application Layer: END does not match START.\n");
