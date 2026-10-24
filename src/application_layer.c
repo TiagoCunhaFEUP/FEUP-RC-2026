@@ -285,6 +285,9 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
             return;
     
             // conection OK
+        
+        int start_packet_parsed = FALSE;
+        int data_packet_parsed = FALSE;
 
         while (!end_packet_received) { 
             
@@ -297,16 +300,35 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
 
             switch (packet[0]) {
                 case START:
+                    if (start_packet_parsed) {
+                        printf("Application Layer: start packet was already parsed.\n");
+                        break;
+                    }
                     printf("START packet received.\n");
-                    parse_start_packet(packet, chars_read);
+                    if (parse_start_packet(packet, chars_read) < 0) {
+                        printf("Application Layer: Error in START packet parsing.\n");
+                        break;
+                    }
+                    start_packet_parsed = TRUE;
                     break;
                 case DATA:
+                    if (data_packet_parsed) {
+                        printf("Application Layer: data packet was already parsed.\n");
+                        break;
+                    }
                     printf("DATA packet received.\n");
-                    parse_data_packet(packet, chars_read, output_file);
+                    if (parse_data_packet(packet, chars_read, output_file) < 0) {
+                        printf("Application Layer: Error in DATA packet parsing.\n");
+                        break;
+                    }
+                    data_packet_parsed = TRUE;
                     break;
                 case END:
                     printf("END packet received.\n");
-                    parse_end_packet(packet, chars_read);
+                    if (parse_end_packet(packet, chars_read) < 0) {
+                        printf("Application Layer: Error in END packet parsing.\n");
+                        break;
+                    }
                     break;
                 default:
                     printf("Application layer: array is not a known packet.\n");
