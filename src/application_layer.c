@@ -357,7 +357,7 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
 
         printf("File name: %s", file_name);
 
-        printf("File size: %i", file_size);
+        printf("File size: %lu", file_size);
 
         printf("Closing connection...\n");
         
