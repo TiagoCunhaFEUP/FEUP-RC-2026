@@ -284,8 +284,12 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
     }
     else if (strcmp(role, "rx") == 0)
     {
-        if (llOpenRx(llParameters) < 0) 
+        if (llOpenRx(llParameters) < 0)  {
+
+            printf("Application Layer: Failed to open connection.\n");
             return;
+        }
+            
     
             // conection OK
         
@@ -298,7 +302,7 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
             
             if ( chars_read <= 0) {
                 printf("Application_layer: Something went wrong with I frame payload.\n");
-                return;
+                break;
             }
 
             switch (packet[0]) {
@@ -339,8 +343,16 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                     printf("Application layer: array is not a known packet.\n");
                     break;
             }
+
         }
 
+        if (output_file != NULL) {
+            fclose(output_file);
+            output_file = NULL;
+        }
+
+
+        // Provisório, esperar pela implementação de llCloseRx();
         printf("Transfer is done.\n");
 
         printf("File name: %s", file_name);
