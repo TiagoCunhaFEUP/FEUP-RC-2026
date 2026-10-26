@@ -6,8 +6,7 @@
 
 // MISC
 #define _POSIX_SOURCE 1 // POSIX compliant source
-#define SET_FRAME_SIZE 5
-#define UA_FRAME_SIZE 5
+#define FRAME_SIZE 5
 
 // Synchronisation
 #define FLAG 0x7E
