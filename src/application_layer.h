@@ -6,6 +6,14 @@
 #ifndef APPLICATION_LAYER_H
 #define APPLICATION_LAYER_H
 
+#include "link_layer.h"
+#include "macros.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+
 /**
  * Application layer main function.
  *

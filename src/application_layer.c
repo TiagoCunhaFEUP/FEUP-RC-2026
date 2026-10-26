@@ -3,12 +3,7 @@
 // Application layer protocol implementation
 
 #include "application_layer.h"
-#include "link_layer.h"
 
-#include <stdio.h>
-#include <string.h>
-#include <stdint.h>
-#include "macros.h"
 
 int end_packet_received = FALSE;
 FILE *output_file;
@@ -295,7 +290,7 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
             // conection OK
         
         int start_packet_parsed = FALSE;
-        int data_packet_parsed = FALSE;
+        
 
         while (!end_packet_received) { 
             
@@ -312,16 +307,17 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                         printf("Application Layer: start packet was already parsed.\n");
                         break;
                     }
-                    printf("START packet received.\n");
+                    
                     if (parse_start_packet(packet, chars_read) < 0) {
                         printf("Application Layer: Error in START packet parsing.\n");
                         break;
                     }
+                    // printf("START packet parsed.\n");
                     start_packet_parsed = TRUE;
                     break;
                 case DATA:
-                    if (data_packet_parsed) {
-                        printf("Application Layer: data packet was already parsed.\n");
+                    if (!start_packet_parsed) {
+                        printf("Application Layer: DATA packet parsing before START packet parsing.\n");
                         break;
                     }
                     printf("DATA packet received.\n");
@@ -329,7 +325,8 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                         printf("Application Layer: Error in DATA packet parsing.\n");
                         break;
                     }
-                    data_packet_parsed = TRUE;
+
+                    // data_packet_parsed = TRUE;
                     break;
                 case END:
                     printf("END packet received.\n");
@@ -340,11 +337,10 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                     break;
                 default:
                     printf("Application layer: array is not a known packet.\n");
-                    // fazer alguma coisa (?)
                     break;
             }
         }
-        
+
         printf("Transfer is done.\n");
 
         printf("File name: %s", file_name);
