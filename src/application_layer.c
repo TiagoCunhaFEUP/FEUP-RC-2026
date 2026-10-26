@@ -34,6 +34,9 @@ int parse_start_packet(const unsigned char *packet, int packet_size) {
     uint64_t parsed_size = 0;
     char parsed_name[256];     
 
+    // int size_parsed = FALSE;
+    // int name_parsed = FALSE;
+
     while (index < packet_size) {
 
         if (packet_size - index < 2) {
@@ -55,6 +58,11 @@ int parse_start_packet(const unsigned char *packet, int packet_size) {
                 printf("Invalid file size length.\n");
                 return -1;
             }
+
+            /* if (name_parsed) {
+                 printf("Name of the file is already parsed, but the size is not.\n");
+                 return -1;
+            }*/
 
             parsed_size = 0;
 
@@ -104,7 +112,7 @@ int parse_start_packet(const unsigned char *packet, int packet_size) {
 
     output_file = fopen(parsed_name, "wb");
     if (output_file == NULL) {
-        printf("The file is not opened.\n");
+        printf("The file is not open.\n");
         return -1;
     }
 
@@ -293,7 +301,7 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
             
             int chars_read = llReceive(packet); 
             
-            if ( chars_read < 0) {
+            if ( chars_read <= 0) {
                 printf("Application_layer: Something went wrong with I frame payload.\n");
                 return;
             }
@@ -336,6 +344,16 @@ void applicationLayer(const char *serialPort, const char *role, int baudRate,
                     break;
             }
         }
+        
+        printf("Transfer is done.\n");
+
+        printf("File name: %s", file_name);
+
+        printf("File size: %i", file_size);
+
+        printf("Closing connection...\n");
+        
+        llCloseRx();
     }
     else
     {
