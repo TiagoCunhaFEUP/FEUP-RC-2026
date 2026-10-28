@@ -26,7 +26,7 @@ void alarmHandler(int signal)
 }
 
 static void buildFrame(
-    unsigned char *frame,
+    unsigned char* frame,
     unsigned char address,
     unsigned char control
 )
@@ -38,7 +38,7 @@ static void buildFrame(
     frame[4] = FLAG;
 }
 
-static int sendFrame(const unsigned char *frame, int frameSize)
+static int sendFrame(const unsigned char* frame, int frameSize)
 {
     int bytes = writeBytesSerialPort(frame, frameSize);
 
@@ -54,13 +54,11 @@ static int sendFrame(const unsigned char *frame, int frameSize)
         return -1;
     }
 
-    printf("Frame written to serial port\n");
-
     return 0;
 }
 
 int processControlFrameByte(
-    enum state_machine *state,
+    enum state_machine* state,
     unsigned char byte,
     unsigned char expectedAddress,
     unsigned char expectedControl)
@@ -128,7 +126,7 @@ int sendSupervisionFrameRx(int expectedNumber, int status)
     s_frame[3] = s_frame[1] ^ s_frame[2];
 
     s_frame[4] = FLAG;
-    return writeBytesSerialPort(s_frame, 5);
+    return sendFrame(s_frame, 5);
 }
 
 ////////////////////////////////////////////////
@@ -199,8 +197,6 @@ int llOpenTx(LinkLayer llParameters)
             if (bytes == 0)
                 continue;
 
-            printf("Byte received: 0x%02X\n", byte);
-
             if (processControlFrameByte(&state, byte, A_TX, UA))
                 frame_received = TRUE;
         }
@@ -211,7 +207,7 @@ int llOpenTx(LinkLayer llParameters)
 
     if (frame_received)
     {
-        printf("UA frame correctly received.\n");
+        printf("Connection established\n");
         return 0;
     }
 
@@ -259,13 +255,9 @@ int llOpenRx(LinkLayer llParameters)
         if (bytes == 0)
             continue;
 
-        printf("Byte received: 0x%02X\n", byte);
-
         if (processControlFrameByte(&state, byte, A_TX, SET))
             frame_received = TRUE;
     }
-
-    printf("SET frame correctly received.\n");
 
     // Send UA frame
     unsigned char ua_frame[FRAME_SIZE];
@@ -426,6 +418,9 @@ int llSend(const unsigned char* buf, int bufSize)
                     acknowledgementReceived = TRUE;
                     if (controlByte == (sequenceNumber == 0 ? RR_1 : RR_0))
                         frameAccepted = TRUE;
+                    else if (controlByte == (sequenceNumber == 0 ? REJ_0 : REJ_1))
+                        // REJ: frame rejected, retransmit it
+                        printf("REJ received. Retransmitting I-frame.\n");
                 }
                 else state = OTHER;
                 break;
@@ -576,7 +571,7 @@ int llReceive(unsigned char* packet)
 
         if (index < 2)
         {
-            //printf("I Frame has no payload or BCC2. Invalid.\n");
+            printf("I Frame has no payload or BCC2. Invalid.\n");
             index = 0;
             state = OTHER;
             i_frame_received = FALSE;
@@ -591,16 +586,19 @@ int llReceive(unsigned char* packet)
                 {
                     bcc2_calculated ^= packet[i];
                 }
-                if (bcc2_calculated == bcc2_received) {
+                if (bcc2_calculated == bcc2_received)
+                {
                     printf("BCC2 valid.\n");
 
                     int receivedNumber = (c == I_FRAME_NR_0) ? 0 : 1;
 
-                    if (receivedNumber == expectedNumber) {
+                    if (receivedNumber == expectedNumber)
+                    {
                         // New I-frame: acknowledge the next expected frame.
                         int nextNumber = 1 - expectedNumber;
 
-                        if (sendSupervisionFrameRx(nextNumber, 0) < 0) {
+                        if (sendSupervisionFrameRx(nextNumber, 0) < 0)
+                        {
                             perror("Failed to send RR frame");
                             return -1;
                         }
@@ -608,11 +606,13 @@ int llReceive(unsigned char* packet)
                         expectedNumber = nextNumber;
                         i_frame_validated = TRUE;
                     }
-                    else {
+                    else
+                    {
                         // Duplicate I-frame: acknowledge the frame still expected.
                         printf("Duplicate I-frame. Discarding information.\n");
 
-                        if (sendSupervisionFrameRx(expectedNumber, 0) < 0) {
+                        if (sendSupervisionFrameRx(expectedNumber, 0) < 0)
+                        {
                             perror("Failed to send RR frame");
                             return -1;
                         }
@@ -793,8 +793,6 @@ int llCloseRx()
             return -1;
         }
 
-        printf("DISC frame sent successfully.\n");
-
         // Start 3-second alarm
         alarm(TIMEOUT);
         alarmEnabled = TRUE;
@@ -829,7 +827,6 @@ int llCloseRx()
 
     if (frame_received)
     {
-        printf("UA frame received.\n");
         printf("Closing serial port.\n");
 
         if (closeSerialPort() < 0)

@@ -37,10 +37,14 @@
 // Error detection
 #define BCC1(a, c) ((a) ^ (c))
 
-
-// Packet Identification
+// Application layer packet identification
 #define START 0x01
 #define DATA 0x02
 #define END 0x03
+
+// Control packet TLV
+#define FILE_SIZE 0
+#define FILE_NAME 1
+#define FILE_TYPE 2
 
 #endif //MACROS_H
