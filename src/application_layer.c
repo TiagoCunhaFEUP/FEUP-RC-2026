@@ -10,6 +10,14 @@
 #include <stdio.h>
 #include <string.h>
 
+/**
+ * Build a START control packet containing the file size, file type and filename.
+ *
+ * @param filename Name of the file.
+ * @param fileSize Size of the file in bytes.
+ * @param packetSize Pointer to store the resulting packet size.
+ * @return Pointer to the allocated control packet, or NULL on error.
+ */
 static unsigned char* buildControlPacket(const char* filename, long fileSize, int* packetSize)
 {
     // Nr of bytes to represent the file size
@@ -93,8 +101,18 @@ static unsigned char* buildControlPacket(const char* filename, long fileSize, in
     return controlPacket;
 }
 
-static void sendFile(FILE* file, unsigned char* controlPacket, int packetSize,
-                     LinkLayer llParameters)
+/**
+ * Handle the transmission of a file through the link layer.
+ *
+ * Opens the transmitter connection, sends the START packet, divides the file
+ * into DATA packets, sends the END packet and closes the connection.
+ *
+ * @param file File to transmit.
+ * @param controlPacket START control packet containing file information.
+ * @param packetSize Size of the control packet in bytes.
+ * @param llParameters Link layer configuration parameters.
+ */
+static void sendFile(FILE* file, unsigned char* controlPacket, int packetSize, LinkLayer llParameters)
 {
     // Open connection
     if (llOpenTx(llParameters) < 0)
@@ -185,6 +203,20 @@ static void sendFile(FILE* file, unsigned char* controlPacket, int packetSize,
     printf("Transmission completed successfully.\n");
 }
 
+/**
+ * Receive and parse the START control packet.
+ *
+ * Extracts the file size, filename and file type, and stores a copy of the
+ * START packet for comparison with the END packet.
+ *
+ * @param packet Buffer containing the received packet.
+ * @param startPacket Buffer to store a copy of the START packet.
+ * @param startPacketSize Pointer to store the START packet size.
+ * @param receivedFileSize Pointer to store the expected file size.
+ * @param receivedFilename Buffer to store the received filename.
+ * @param receivedFileType Buffer to store the received file type.
+ * @return 0 on success or -1 on error.
+ */
 static int receiveStartPacket(unsigned char* packet, unsigned char* startPacket,
                               int* startPacketSize, long* receivedFileSize,
                               char* receivedFilename, char* receivedFileType)
@@ -290,27 +322,20 @@ static int receiveStartPacket(unsigned char* packet, unsigned char* startPacket,
     return 0;
 }
 
-static void buildOutputFilename(const char* receivedFilename,
-                                char* outputFilename,
-                                size_t outputCapacity)
-{
-    const char* extension = strrchr(receivedFilename, '.');
-
-    if (extension != NULL && extension != receivedFilename)
-    {
-        size_t nameLength = extension - receivedFilename;
-
-        snprintf(outputFilename, outputCapacity,
-                 "%.*s-received%s",
-                 (int)nameLength, receivedFilename, extension);
-    }
-    else
-    {
-        snprintf(outputFilename, outputCapacity,
-                 "%s-received", receivedFilename);
-    }
-}
-
+/**
+ * Receive and process DATA packets until the END packet is received.
+ *
+ * Writes the received file data to the output file and verifies that the
+ * total number of received bytes matches the expected file size.
+ *
+ * @param packet Buffer containing received packets.
+ * @param startPacket Original START packet for comparison with END.
+ * @param startPacketSize Size of the original START packet.
+ * @param outputFile File where received data will be written.
+ * @param receivedFileSize Expected total file size.
+ * @param totalBytesReceived Pointer to store the total number of received bytes.
+ * @return 0 on success or -1 on error.
+ */
 static int receiveFileData(unsigned char* packet, const unsigned char* startPacket,
                            int startPacketSize, FILE* outputFile,
                            long receivedFileSize, long* totalBytesReceived)
@@ -491,10 +516,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         }
 
         // Output file
-        char outputFilename[512];
-        buildOutputFilename(receivedFilename, outputFilename, sizeof(outputFilename));
-
-        FILE* outputFile = fopen(outputFilename, "wb");
+        FILE* outputFile = fopen(filename, "wb");
 
         if (outputFile == NULL)
         {
@@ -528,7 +550,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         }
 
         printf("File received successfully!\n");
-        printf("Filename: %s\n", outputFilename);
+        printf("Filename: %s\n", filename);
         printf("Size: %ld bytes\n", totalBytesReceived);
     }
     else

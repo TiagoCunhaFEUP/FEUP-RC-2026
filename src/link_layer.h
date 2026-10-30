@@ -14,13 +14,14 @@ typedef struct
     int timeout;          // Retransmission timeout value in seconds
 } LinkLayer;
 
+// States used when parsing a frame byte by byte.
 enum state_machine
 {
-    OTHER,
-    FLAG_RCVD,
-    A_RCVD,
-    C_RCVD,
-    BCC_RCVD
+    OTHER,     // No relevant frame byte received yet
+    FLAG_RCVD, // Starting FLAG received
+    A_RCVD,    // Address field received
+    C_RCVD,    // Control field received
+    BCC_RCVD   // BCC received; waiting for ending FLAG
 };
 
 // Size of maximum acceptable payload.
@@ -81,13 +82,5 @@ int llCloseTx();
  * @return 0 on success or -1 on error.
  */
 int llCloseRx();
-
-int processControlFrameByte(
-    enum state_machine *state,
-    unsigned char byte,
-    unsigned char expectedAddress,
-    unsigned char expectedControl);
-
-int sendSupervisionFrameRx(int expectedNumber, int status);
 
 #endif // LINK_LAYER_H
