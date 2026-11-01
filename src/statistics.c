@@ -1,19 +1,26 @@
 #include "statistics.h"
+#include <string.h>
 
+void print_statistics(const Statistics *stats)
+{
+    double elapsedTime = difftime(stats->endTime, stats->startTime);
 
-void print_statistics(Statistics statistics) {
-    printf("///////////// Statistics /////////////\n");
-    printf("\n");
-    printf("    Role: %s\n", statistics.role);
-    printf("    Bad frames sent: %ui\n", statistics.totalFrames);
-    printf("    Bad frames sent: %ui\n", statistics.totalBytes);
-    printf("    Bad frames sent: %ui\n", statistics.frame_size);
-    printf("    Bad frames sent: %ui\n", statistics.badFrames);
-    printf("    Bad frames sent: %ui\n", statistics.totalRej);
-    printf("    Bad frames sent: %ui\n", statistics.totalTimeouts);
-    printf("    Bad frames sent: %ui\n", statistics.baudRate);
-    printf("    Bad frames sent: %f\n", statistics.startTime);
-    printf("    Bad frames sent: %f\n", statistics.endTime);
-    printf("\n");
-    printf("//////////////////////////////////////\n");
+    printf("\n--- Statistics ---\n");
+    printf("Role: %s\n", stats->role);
+
+    if (strcmp(stats->role, "tx") == 0)
+    {
+        printf("Total frames sent: %u\n", stats->totalFrames);
+        printf("Total bytes sent: %ui\n", stats->totalBytes);
+        printf("Total timeouts: %u\n", stats->totalTimeouts);
+    }
+    else if (strcmp(stats->role, "rx") == 0)
+    {
+        printf("Total frames received: %u\n", stats->totalFrames);
+        printf("Total bytes received: %ui\n", stats->totalBytes);
+        printf("Bad frames received: %u\n", stats->badFrames);
+        printf("Total REJ sent: %u\n", stats->totalRej);
+    }
+
+    printf("Transfer time: %.2f seconds\n", elapsedTime);
 }

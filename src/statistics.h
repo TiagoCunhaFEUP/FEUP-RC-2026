@@ -20,6 +20,6 @@ typedef struct {
 } Statistics;
 
 
-void print_statistics(Statistics statistics);
+void print_statistics(const Statistics *stats);
  
 #endif

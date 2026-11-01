@@ -425,7 +425,6 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         printf("Application Layer: Invalid NULL argument.\n");
         return;
     }
-
     LinkLayer llParameters = {
         .baudRate = baudRate,
         .nRetransmissions = nTries,
@@ -445,20 +444,14 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     unsigned char* controlPacket = NULL;
     int packetSize = 0;
 
+    // STATS
 
-    Statistics rx_stats = {0};
-    Statistics tx_stats = {0};
-    
+    Statistics stats = {0};
+    stats.role = role;
+    stats.startTime = time(NULL);
+
     if (strcmp(role, "tx") == 0)
     {
-
-        // statistics
-        tx_stats.role = role;
-        tx_stats.startTime = time(tx_stats.startTime);
-        
-
-
-
         file = fopen(filename, "rb");
 
         if (file == NULL)
@@ -570,4 +563,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     {
         printf("Invalid role: %s. Must be 'tx' or 'rx'.\n", role);
     }
+
+    stats.endTime = time(NULL);
+    print_statistics(&stats);
 }
