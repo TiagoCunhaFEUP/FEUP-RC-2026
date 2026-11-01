@@ -5,6 +5,7 @@
 #include "application_layer.h"
 #include "link_layer.h"
 #include "macros.h"
+#include "statistics.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -444,8 +445,20 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     unsigned char* controlPacket = NULL;
     int packetSize = 0;
 
+
+    Statistics rx_stats = {0};
+    Statistics tx_stats = {0};
+    
     if (strcmp(role, "tx") == 0)
     {
+
+        // statistics
+        tx_stats.role = role;
+        tx_stats.startTime = time(tx_stats.startTime);
+        
+
+
+
         file = fopen(filename, "rb");
 
         if (file == NULL)
