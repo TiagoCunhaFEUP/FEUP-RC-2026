@@ -4,6 +4,7 @@
 
 #include "link_layer.h"
 #include "serial_port.h"
+#include "statistics.h"
 
 #include <signal.h>
 #include <stdio.h>
@@ -414,6 +415,8 @@ int llSend(const unsigned char* buf, int bufSize)
 
         printf("I-frame sent successfully (%d bytes).\n", stuffedIndex);
 
+        stats.totalBytes += stuffedIndex;
+
         // Acknowledgement
         enum state_machine state = OTHER;
         unsigned char controlByte = 0;
@@ -709,6 +712,8 @@ int llReceive(unsigned char* packet)
                 if (bcc2_calculated == bcc2_received)
                 {
                     printf("BCC2 valid. Received %d bytes.\n", index - 1);
+
+                    stats.totalBytes += index -1;
 
                     int receivedNumber = (c == I_FRAME_NR_0) ? 0 : 1;
 
