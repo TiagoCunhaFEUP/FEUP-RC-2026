@@ -449,6 +449,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     Statistics stats = {0};
     stats.role = role;
     stats.startTime = time(NULL);
+    stats.baudRate = llParameters.baudRate;
 
     if (strcmp(role, "tx") == 0)
     {
