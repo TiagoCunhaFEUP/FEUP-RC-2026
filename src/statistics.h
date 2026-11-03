@@ -19,7 +19,7 @@ typedef struct {
     
 } Statistics;
 
-
+extern Statistics stats; 
 void print_statistics(const Statistics *stats);
  
 #endif

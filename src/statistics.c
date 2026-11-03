@@ -1,6 +1,8 @@
 #include "statistics.h"
 #include <string.h>
 
+Statistics stats;
+
 void print_statistics(const Statistics *stats)
 {
     double elapsedTime = difftime(stats->endTime, stats->startTime);

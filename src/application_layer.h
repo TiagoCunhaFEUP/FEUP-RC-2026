@@ -6,6 +6,7 @@
 #ifndef APPLICATION_LAYER_H
 #define APPLICATION_LAYER_H
 
+
 /**
  * Application layer main function.
  *
@@ -19,4 +20,5 @@
 void applicationLayer(const char *serialPort, const char *role, int baudRate,
                       int nTries, int timeout, const char *filename);
 
+// extern Statistics stats = {}; 
 #endif // APPLICATION_LAYER_H

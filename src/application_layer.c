@@ -445,8 +445,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     int packetSize = 0;
 
     // STATS
-
-    Statistics stats = {0};
+    
     stats.role = role;
     stats.startTime = time(NULL);
     stats.baudRate = llParameters.baudRate;

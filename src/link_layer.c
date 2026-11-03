@@ -340,7 +340,7 @@ int llSend(const unsigned char* buf, int bufSize)
     // Building the transmission packets from the data array
     if (buf == NULL || bufSize <= 0 || bufSize > MAX_PAYLOAD_SIZE)
         return -1;
-
+    
     alarmCount = 0;
 
     int frameSize = bufSize + 6;
