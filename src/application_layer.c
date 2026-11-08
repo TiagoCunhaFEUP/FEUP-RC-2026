@@ -1,7 +1,7 @@
 // RCOM 2026/2027
 //
 // Application layer protocol implementation
-
+#define _POSIX_C_SOURCE 200809L
 #include "application_layer.h"
 #include "link_layer.h"
 #include "macros.h"
@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-
+#include <time.h>
 /**
  * Build a START control packet containing the file size, file type and filename.
  *
@@ -445,9 +445,8 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     int packetSize = 0;
 
     // STATS
-    
+
     stats.role = role;
-    
     stats.baudRate = llParameters.baudRate;
 
     if (strcmp(role, "tx") == 0)
@@ -504,9 +503,6 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             return;
         }
 
-
-        
-
         unsigned char packet[MAX_PAYLOAD_SIZE + 1]; // + 1 for bcc2
         unsigned char startPacket[MAX_PAYLOAD_SIZE + 1];
 
@@ -516,6 +512,8 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         char receivedFilename[256] = {0};
         char receivedFileType[256] = {0};
 
+        clock_gettime(CLOCK_MONOTONIC, &stats.startTime);
+
         if (receiveStartPacket(packet, startPacket,
                                &startPacketSize, &receivedFileSize,
                                receivedFilename, receivedFileType) < 0)
@@ -523,8 +521,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             llCloseRx();
             return;
         }
-        clock_gettime(CLOCK_MONOTONIC, &stats.startTime);
-        
+
         // Output file
         FILE* outputFile = fopen(filename, "wb");
 
@@ -546,6 +543,8 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             return;
         }
 
+        clock_gettime(CLOCK_MONOTONIC, &stats.endTime);
+
         if (fclose(outputFile) != 0)
         {
             perror("Application Layer: Failed to close output file");
@@ -558,7 +557,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             printf("Application Layer: Failed to close receiver connection.\n");
             return;
         }
-        clock_gettime(CLOCK_MONOTONIC, &stats.endTime);
+
         printf("File received successfully!\n");
         printf("Filename: %s\n", filename);
         printf("Size: %ld bytes\n", totalBytesReceived);
@@ -568,6 +567,5 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         printf("Invalid role: %s. Must be 'tx' or 'rx'.\n", role);
     }
 
-    
     print_statistics(&stats);
 }
