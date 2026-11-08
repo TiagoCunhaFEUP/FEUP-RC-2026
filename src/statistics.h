@@ -13,8 +13,8 @@ typedef struct {
     unsigned int totalRej; // total rej sent 
     unsigned int totalTimeouts; // 
     unsigned int baudRate; // baudrate
-    time_t startTime; // transfer start time 
-    time_t endTime; // transfer end time
+    struct timespec startTime; // transfer start time 
+    struct timespec endTime; // transfer end time
     const char* role; // used for rx and tx
     
 } Statistics;

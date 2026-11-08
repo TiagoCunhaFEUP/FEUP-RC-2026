@@ -1,11 +1,13 @@
 #include "statistics.h"
 #include <string.h>
 
-Statistics stats;
+
+Statistics stats = {0}; 
 
 void print_statistics(const Statistics *stats)
 {
-    double elapsedTime = difftime(stats->endTime, stats->startTime);
+    double t = (stats->endTime.tv_sec - stats->startTime.tv_sec)
+         + (stats->endTime.tv_nsec - stats->startTime.tv_nsec) / 1e9;
 
     printf("\n--- Statistics ---\n");
     printf("Role: %s\n", stats->role);
@@ -24,5 +26,5 @@ void print_statistics(const Statistics *stats)
         printf("Total REJ sent: %u\n", stats->totalRej);
     }
 
-    printf("Transfer time: %.2f seconds\n", elapsedTime);
+    printf("Transfer time: %.2f seconds\n", t);
 }

@@ -447,7 +447,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
     // STATS
     
     stats.role = role;
-    stats.startTime = time(NULL);
+    
     stats.baudRate = llParameters.baudRate;
 
     if (strcmp(role, "tx") == 0)
@@ -504,6 +504,9 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             return;
         }
 
+
+        
+
         unsigned char packet[MAX_PAYLOAD_SIZE + 1]; // + 1 for bcc2
         unsigned char startPacket[MAX_PAYLOAD_SIZE + 1];
 
@@ -520,7 +523,8 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             llCloseRx();
             return;
         }
-
+        clock_gettime(CLOCK_MONOTONIC, &stats.startTime);
+        
         // Output file
         FILE* outputFile = fopen(filename, "wb");
 
@@ -554,7 +558,7 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
             printf("Application Layer: Failed to close receiver connection.\n");
             return;
         }
-
+        clock_gettime(CLOCK_MONOTONIC, &stats.endTime);
         printf("File received successfully!\n");
         printf("Filename: %s\n", filename);
         printf("Size: %ld bytes\n", totalBytesReceived);
@@ -564,6 +568,6 @@ void applicationLayer(const char* serialPort, const char* role, int baudRate,
         printf("Invalid role: %s. Must be 'tx' or 'rx'.\n", role);
     }
 
-    stats.endTime = time(NULL);
+    
     print_statistics(&stats);
 }

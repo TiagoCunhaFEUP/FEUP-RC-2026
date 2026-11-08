@@ -1,11 +1,11 @@
 #ifndef MACROS_H
 #define MACROS_H
 
-#define N_TRIES 3
-#define TIMEOUT 3
+#define N_TRIES 10
+#define TIMEOUT 10
 
 // MISC
-#define _POSIX_SOURCE 1 // POSIX compliant source
+#define _DEFAULT_SOURCE // POSIX compliant source
 #define FRAME_SIZE 5
 
 // Synchronisation
