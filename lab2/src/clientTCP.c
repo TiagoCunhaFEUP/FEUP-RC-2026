@@ -11,8 +11,12 @@
 
 #include <string.h>
 
-#define SERVER_PORT 6000
-#define SERVER_ADDR "192.168.28.96"
+#define SERVER_PORT 21
+#define SERVER_ADDR "193.137.29.15"
+#define TRUE 1
+#define FALSE 0
+
+char server_rsp[1024];
 
 int main(int argc, char **argv) {
 
@@ -20,8 +24,8 @@ int main(int argc, char **argv) {
         printf("**** No arguments needed. They will be ignored. Carrying ON.\n");
     int sockfd;
     struct sockaddr_in server_addr;
-    char buf[] = "Mensagem de teste na travessia da pilha TCP/IP\n";
-    size_t bytes;
+    char buf[256];
+    // size_t bytes;
 
     /*server address handling*/
     bzero((char *) &server_addr, sizeof(server_addr));
@@ -41,14 +45,49 @@ int main(int argc, char **argv) {
         perror("connect()");
         exit(-1);
     }
-    /*send a string to the server*/
+
+    ssize_t response = read(sockfd, server_rsp ,sizeof(server_rsp)-1);
+
+        if (response <= 0) {
+            perror("read()");
+            exit(-1);
+        }
+        server_rsp[response] = '\0';
+        printf("%s", server_rsp);
+
+    while (TRUE) {
+        printf("Write a command: ");
+
+        fgets(buf, sizeof(buf), stdin);
+        buf[strcspn(buf, "\n")] = '\0';
+        strcat(buf, "\r\n");
+
+        write(sockfd, buf, strlen(buf));
+
+
+
+        response = read(sockfd, server_rsp ,sizeof(server_rsp)-1);
+
+        if (response <= 0) {
+            perror("read()");
+            exit(-1);
+        }
+        server_rsp[response] = '\0';
+        printf("%s", server_rsp);
+
+        if (!strcmp(buf, "QUIT\r\n")) {
+            printf("Leaving...\n");
+            break;
+        }
+    }
+    /*send a string to the server
     bytes = write(sockfd, buf, strlen(buf));
     if (bytes > 0)
         printf("Bytes escritos %ld\n", bytes);
     else {
         perror("write()");
         exit(-1);
-    }
+    } */
 
     if (close(sockfd)<0) {
         perror("close()");
@@ -56,5 +95,3 @@ int main(int argc, char **argv) {
     }
     return 0;
 }
-
-
