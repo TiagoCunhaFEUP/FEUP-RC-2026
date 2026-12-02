@@ -14,6 +14,16 @@ typedef struct
     int timeout;          // Retransmission timeout value in seconds
 } LinkLayer;
 
+// States used when parsing a frame byte by byte.
+enum state_machine
+{
+    OTHER,     // No relevant frame byte received yet
+    FLAG_RCVD, // Starting FLAG received
+    A_RCVD,    // Address field received
+    C_RCVD,    // Control field received
+    BCC_RCVD   // BCC received; waiting for ending FLAG
+};
+
 // Size of maximum acceptable payload.
 // Maximum number of bytes that application layer should send to link layer.
 #define MAX_PAYLOAD_SIZE 1000

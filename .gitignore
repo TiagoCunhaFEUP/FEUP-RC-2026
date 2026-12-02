@@ -1,3 +1,5 @@
 penguin-received.gif
 *.o
 .idea/
+bin/
+*.md
