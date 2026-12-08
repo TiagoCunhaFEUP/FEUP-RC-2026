@@ -2,6 +2,8 @@
 #include <string.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 #include "parser.h"
 #include "resolver.h"
@@ -27,6 +29,7 @@ int main(int argc, char* argv[])
     int sockfd;
     int data_sockfd;
     const char* filename;
+    char download_path[1024];
 
     if (argc != 2)
     {
@@ -40,8 +43,18 @@ int main(int argc, char* argv[])
 
     printf("URL successfully parsed!\n");
 
+    // Create downloads directory if it does not already exist
+    if (mkdir("../downloads", 0755) != 0 && errno != EEXIST)
+    {
+        perror("mkdir()");
+        return -1;
+    }
+
     // Extract filename from FTP path
     filename = strrchr(ftp.path, '/') + 1;
+
+    // Build local download path
+    snprintf(download_path, sizeof(download_path), "../downloads/%s", filename);
 
     // Set anonymous credentials if none were provided
     if (ftp.username[0] == '\0')
@@ -91,7 +104,7 @@ int main(int argc, char* argv[])
     }
 
     // Retrieve and download requested file
-    if (ftp_retrieve_file(sockfd, data_sockfd, ftp.path, filename) != 0)
+    if (ftp_retrieve_file(sockfd, data_sockfd, ftp.path, download_path) != 0)
     {
         close(sockfd);
         return -1;
