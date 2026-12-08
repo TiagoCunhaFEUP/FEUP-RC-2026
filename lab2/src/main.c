@@ -44,7 +44,7 @@ int main(int argc, char* argv[])
     printf("URL successfully parsed!\n");
 
     // Create downloads directory if it does not already exist
-    if (mkdir("../downloads", 0755) != 0 && errno != EEXIST)
+    if (mkdir("downloads", 0755) != 0 && errno != EEXIST)
     {
         perror("mkdir()");
         return -1;
@@ -54,7 +54,7 @@ int main(int argc, char* argv[])
     filename = strrchr(ftp.path, '/') + 1;
 
     // Build local download path
-    snprintf(download_path, sizeof(download_path), "../downloads/%s", filename);
+    snprintf(download_path, sizeof(download_path), "downloads/%s", filename);
 
     // Set anonymous credentials if none were provided
     if (ftp.username[0] == '\0')
